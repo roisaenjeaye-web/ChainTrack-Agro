@@ -161,6 +161,14 @@ app.get('/', (req, res) => {
   res.sendFile(path.join(__dirname, '../frontend/index.html'));
 });
 
+app.get('/dashboard.html', (req, res) => {
+  res.sendFile(path.join(__dirname, '../frontend/dashboard.html'));
+});
+
+app.get('/app.js', (req, res) => {
+  res.sendFile(path.join(__dirname, '../frontend/app.js'));
+});
+
 if (require.main === module) {
   app.listen(PORT, () => {
     console.log(`ChainTrack Agro berjalan di http://localhost:${PORT}`);

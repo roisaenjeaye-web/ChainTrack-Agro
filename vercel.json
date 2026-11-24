@@ -7,6 +7,18 @@
       "destination": "/api/index.js"
     },
     {
+      "source": "/",
+      "destination": "/frontend/index.html"
+    },
+    {
+      "source": "/dashboard.html",
+      "destination": "/frontend/dashboard.html"
+    },
+    {
+      "source": "/app.js",
+      "destination": "/frontend/app.js"
+    },
+    {
       "source": "/(.*)",
       "destination": "/frontend/$1"
     }
