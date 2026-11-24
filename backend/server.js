@@ -1,3 +1,4 @@
+require('dotenv').config();
 const express = require('express');
 const cors = require('cors');
 const path = require('path');
@@ -8,14 +9,27 @@ const { pool, initDatabase } = require('./database/db');
 const { recordOnBlockchain } = require('./services/blockchainService');
 
 const app = express();
-const PORT = 3000;
-const JWT_SECRET = 'chaintrack_agro_secret_2026';
+const PORT = process.env.PORT || 3000;
+const JWT_SECRET = process.env.JWT_SECRET || 'chaintrack_agro_secret_2026';
 
 app.use(cors());
 app.use(express.json());
-app.use(express.static(path.join(__dirname, '../frontend')));
 
-initDatabase().catch(err => console.error('Gagal koneksi MySQL XAMPP:', err.message));
+// Inisialisasi DB otomatis sebelum API request dijalankan
+app.use(async (req, res, next) => {
+  if (req.path.startsWith('/api')) {
+    try {
+      await initDatabase();
+    } catch (err) {
+      console.error('Koneksi database gagal:', err.message);
+      return res.status(500).json({ error: 'Koneksi database gagal: ' + err.message });
+    }
+  }
+  next();
+});
+
+// Static frontend
+app.use(express.static(path.join(__dirname, '../frontend')));
 
 function authMiddleware(req, res, next) {
   const authHeader = req.headers.authorization;
@@ -142,6 +156,15 @@ app.get('/api/verify/:txHash', async (req, res) => {
   res.json({ valid: true, record: rows[0] });
 });
 
-app.listen(PORT, () => {
-  console.log(`ChainTrack Agro (XAMPP MySQL Mode) berjalan di http://localhost:${PORT}`);
+// Fallback jika diakses via route root express
+app.get('/', (req, res) => {
+  res.sendFile(path.join(__dirname, '../frontend/index.html'));
 });
+
+if (require.main === module) {
+  app.listen(PORT, () => {
+    console.log(`ChainTrack Agro berjalan di http://localhost:${PORT}`);
+  });
+}
+
+module.exports = app;

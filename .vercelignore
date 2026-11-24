@@ -1,0 +1,7 @@
+besu/
+contracts/
+scripts/
+hardhat.config.js
+*.sqlite
+.env
+.git
