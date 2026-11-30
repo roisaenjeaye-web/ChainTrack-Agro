@@ -4,79 +4,342 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>ChainTrack Agro — Dashboard</title>
-  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 40'%3E%3Crect width='40' height='40' rx='8' fill='%2310b981'/%3E%3Ctext x='50%25' y='55%25' dominant-baseline='middle' text-anchor='middle' font-family='sans-serif' font-weight='bold' font-size='18' fill='%23020617'%3ECT%3C/text%3E%3C/svg%3E">
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 40'%3E%3Crect width='40' height='40' rx='10' fill='%236366f1'/%3E%3Ctext x='50%25' y='55%25' dominant-baseline='middle' text-anchor='middle' font-family='sans-serif' font-weight='bold' font-size='18' fill='%23ffffff'%3ECT%3C/text%3E%3C/svg%3E">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Geist+Mono:wght@400;500;600&family=Geist:wght@400;500;600;700&display=swap" rel="stylesheet">
   <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          colors: {
+            primary: { DEFAULT: '#6366f1', 50: '#eef2ff', 100: '#e0e7ff', 500: '#6366f1', 600: '#4f46e5', 700: '#4338ca' }
+          }
+        }
+      }
+    };
+    if (localStorage.getItem('ct_theme') === 'dark') {
+      document.documentElement.classList.add('dark');
+    }
+  </script>
+  <link rel="stylesheet" href="/styles.css">
 </head>
-<body class="bg-slate-950 text-slate-100 min-h-screen">
-  <!-- Navbar -->
-  <nav class="bg-slate-900 border-b border-slate-800 px-6 py-4 flex justify-between items-center">
-    <div class="flex items-center gap-3">
-      <div class="w-9 h-9 rounded-lg bg-emerald-500 flex items-center justify-center font-bold text-slate-950">CT</div>
-      <div>
-        <h1 class="font-bold text-lg leading-tight">ChainTrack Agro</h1>
-        <p id="orgBadge" class="text-xs text-emerald-400 font-medium"></p>
+<body class="antialiased">
+  <div class="flex h-screen overflow-hidden">
+    <!-- Mobile Sidebar Backdrop -->
+    <div id="sidebarBackdrop" onclick="setMobileSidebar(false)" class="fixed inset-0 z-40 hidden bg-black/40 lg:hidden" aria-hidden="true"></div>
+
+    <!-- DropX Sidebar -->
+    <aside id="appSidebar" class="dropx-sidebar fixed inset-y-0 left-0 z-50 flex w-[252px] -translate-x-full flex-col border-r transition-all duration-200 lg:relative lg:z-auto lg:translate-x-0">
+      <!-- Brand Header -->
+      <div class="flex h-[68px] items-center justify-between border-b px-4">
+        <a href="#topOverview" onclick="setMobileSidebar(false)" class="flex items-center gap-2.5 min-w-0">
+          <div class="gradient-primary flex h-9 w-9 shrink-0 items-center justify-center rounded-lg text-sm font-bold text-white shadow-sm">
+            CT
+          </div>
+          <div class="sidebar-label min-w-0">
+            <p class="truncate text-[15px] font-bold leading-none text-[var(--foreground)]">ChainTrack Agro</p>
+            <p class="mt-1 truncate text-[11px] font-semibold uppercase tracking-[0.16em] text-[var(--muted-foreground)]">
+              Besu Supply Chain
+            </p>
+          </div>
+        </a>
+        <button type="button" onclick="setMobileSidebar(false)" class="rounded-md p-1 text-[var(--muted-foreground)] hover:text-[var(--foreground)] lg:hidden" aria-label="Tutup sidebar">
+          <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>
+        </button>
       </div>
-    </div>
-    <div class="flex items-center gap-3">
-      <span id="walletBadge" class="hidden md:inline text-xs font-mono bg-slate-800 px-3 py-1.5 rounded-full text-slate-300 border border-slate-700"></span>
-      <button type="button" onclick="loadBatches()" class="px-3 py-1.5 bg-slate-800 hover:bg-slate-700 border border-slate-700 rounded-lg text-xs font-medium text-slate-200 transition">
-        Muat Ulang
-      </button>
-      <button type="button" onclick="logout()" class="px-4 py-1.5 bg-rose-600 hover:bg-rose-700 rounded-lg text-sm font-medium transition">Keluar</button>
-    </div>
-  </nav>
 
-  <main class="max-w-7xl mx-auto p-6 space-y-6">
-    <!-- Notifikasi Status -->
-    <div id="statusToast" class="hidden rounded-xl px-4 py-3 text-sm font-medium border"></div>
+      <!-- Sidebar Navigation -->
+      <nav class="flex-1 overflow-y-auto px-3 py-4" aria-label="Navigasi utama">
+        <div class="space-y-6">
+          <div>
+            <p class="sidebar-label mb-1.5 px-3 text-[11px] font-semibold uppercase tracking-widest text-[var(--muted-foreground)]">
+              Supply Chain
+            </p>
+            <div class="space-y-0.5">
+              <a href="#topOverview" onclick="setMobileSidebar(false)"
+                class="flex items-center gap-3 rounded-md bg-primary/10 px-3 py-[7px] text-[13px] font-medium text-primary transition-colors">
+                <svg class="h-4 w-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="7" height="9" x="3" y="3" rx="1"/><rect width="7" height="5" x="14" y="3" rx="1"/><rect width="7" height="9" x="14" y="12" rx="1"/><rect width="7" height="5" x="3" y="16" rx="1"/></svg>
+                <span class="sidebar-label flex-1 truncate">Dashboard Overview</span>
+              </a>
 
-    <!-- Panel Aksi Khusus Role Perkebunan -->
-    <section id="plantationCreatePanel" class="hidden bg-slate-900 border border-slate-800 rounded-xl p-6">
-      <h2 class="text-lg font-bold text-emerald-400 mb-4">+ Buat Batch Pengiriman Baru (Buah Campuran)</h2>
-      <form id="createBatchForm" class="grid md:grid-cols-3 gap-4">
-        <div>
-          <label class="block text-xs text-slate-400 mb-1">Nomor Batch</label>
-          <input type="text" id="newTrackingNumber" value="CT-2026-002" required class="w-full px-3 py-2 rounded bg-slate-800 border border-slate-700 text-sm">
-        </div>
-        <div>
-          <label class="block text-xs text-slate-400 mb-1">Tanggal Panen</label>
-          <input type="date" id="newHarvestDate" value="2026-11-24" required class="w-full px-3 py-2 rounded bg-slate-800 border border-slate-700 text-sm">
-        </div>
-        <div>
-          <label class="block text-xs text-slate-400 mb-1">Kondisi & Kemasan</label>
-          <input type="text" id="newCondition" value="Segar, Grade A, Crate Plastik" required class="w-full px-3 py-2 rounded bg-slate-800 border border-slate-700 text-sm">
-        </div>
+              <a id="navCreateBatch" href="#plantationCreatePanel" onclick="setMobileSidebar(false)"
+                class="hidden flex items-center gap-3 rounded-md px-3 py-[7px] text-[13px] font-medium transition-colors hover:bg-[var(--sidebar-accent)] hover:text-[var(--foreground)]">
+                <svg class="h-4 w-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M8 12h8"/><path d="M12 8v8"/></svg>
+                <span class="sidebar-label flex-1 truncate">Buat Batch Baru</span>
+              </a>
 
-        <div class="md:col-span-3 grid grid-cols-2 md:grid-cols-4 gap-3 bg-slate-950 p-4 rounded-lg border border-slate-800">
-          <div>
-            <label class="text-xs text-slate-400">Pisang (kg)</label>
-            <input type="number" min="0" step="any" id="qtyPisang" value="100" class="w-full mt-1 px-2.5 py-1.5 rounded bg-slate-800 border border-slate-700 text-sm">
+              <a href="#batchesContainer" onclick="setMobileSidebar(false)"
+                class="flex items-center gap-3 rounded-md px-3 py-[7px] text-[13px] font-medium transition-colors hover:bg-[var(--sidebar-accent)] hover:text-[var(--foreground)]">
+                <svg class="h-4 w-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 21.73a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73z"/><path d="M12 22V12"/><path d="m3.3 7 7.703 4.734a2 2 0 0 0 1.994 0L20.7 7"/></svg>
+                <span class="sidebar-label flex-1 truncate">Daftar Batch Aktif</span>
+                <span id="sidebarBatchCount" class="sidebar-label rounded-md bg-primary/10 px-1.5 py-0.5 text-[11px] font-semibold text-primary">0</span>
+              </a>
+            </div>
           </div>
+
           <div>
-            <label class="text-xs text-slate-400">Mangga (kg)</label>
-            <input type="number" min="0" step="any" id="qtyMangga" value="80" class="w-full mt-1 px-2.5 py-1.5 rounded bg-slate-800 border border-slate-700 text-sm">
-          </div>
-          <div>
-            <label class="text-xs text-slate-400">Jeruk (kg)</label>
-            <input type="number" min="0" step="any" id="qtyJeruk" value="70" class="w-full mt-1 px-2.5 py-1.5 rounded bg-slate-800 border border-slate-700 text-sm">
-          </div>
-          <div>
-            <label class="text-xs text-slate-400">Apel (kg)</label>
-            <input type="number" min="0" step="any" id="qtyApel" value="50" class="w-full mt-1 px-2.5 py-1.5 rounded bg-slate-800 border border-slate-700 text-sm">
+            <p class="sidebar-label mb-1.5 px-3 text-[11px] font-semibold uppercase tracking-widest text-[var(--muted-foreground)]">
+              Ledger &amp; Akun
+            </p>
+            <div class="space-y-0.5">
+              <a href="/index.html"
+                class="flex items-center gap-3 rounded-md px-3 py-[7px] text-[13px] font-medium transition-colors hover:bg-[var(--sidebar-accent)] hover:text-[var(--foreground)]">
+                <svg class="h-4 w-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10"/><path d="m9 12 2 2 4-4"/></svg>
+                <span class="sidebar-label flex-1 truncate">Verifikasi Hash Publik</span>
+              </a>
+              <button type="button" onclick="logout()"
+                class="flex w-full items-center gap-3 rounded-md px-3 py-[7px] text-left text-[13px] font-medium text-red-500 transition-colors hover:bg-red-500/10">
+                <svg class="h-4 w-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" x2="9" y1="12" y2="12"/></svg>
+                <span class="sidebar-label flex-1 truncate">Keluar</span>
+              </button>
+            </div>
           </div>
         </div>
+      </nav>
 
-        <div class="md:col-span-3 flex justify-end">
-          <button id="createBatchBtn" type="submit" class="px-6 py-2 bg-emerald-500 hover:bg-emerald-600 disabled:opacity-60 text-slate-950 font-semibold rounded-lg text-sm transition">
-            Simpan & Catat ke Blockchain
+      <!-- Sidebar Wallet Badge -->
+      <div class="sidebar-label border-t p-3">
+        <div class="rounded-lg border bg-[var(--muted)]/60 p-2.5">
+          <p class="text-[11px] font-semibold uppercase tracking-wider text-[var(--muted-foreground)]">Node Identity</p>
+          <p id="walletBadge" class="mt-1 truncate font-mono text-[11px] text-[var(--foreground)]"></p>
+        </div>
+      </div>
+    </aside>
+
+    <!-- Main Workspace Column -->
+    <div class="flex flex-1 flex-col overflow-hidden">
+      <!-- Sticky Top Header -->
+      <header class="dropx-header sticky top-0 z-30 border-b px-4 backdrop-blur lg:px-5">
+        <div class="flex h-[68px] items-center gap-3">
+          <button type="button" onclick="setMobileSidebar(true)" aria-label="Buka sidebar"
+            class="flex h-9 w-9 items-center justify-center rounded-lg border bg-[var(--background)] text-[var(--muted-foreground)] shadow-sm transition-colors hover:border-primary/40 hover:text-primary lg:hidden">
+            <svg class="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="4" x2="20" y1="12" y2="12"/><line x1="4" x2="20" y1="6" y2="6"/><line x1="4" x2="20" y1="18" y2="18"/></svg>
           </button>
-        </div>
-      </form>
-    </section>
 
-    <!-- Daftar Batch Aktif -->
-    <div id="batchesContainer" class="space-y-6"></div>
-  </main>
+          <button type="button" onclick="toggleCollapseSidebar()" aria-label="Toggle sidebar"
+            class="hidden h-9 w-9 items-center justify-center rounded-lg border bg-[var(--background)] text-[var(--muted-foreground)] shadow-sm transition-colors hover:border-primary/40 hover:text-primary lg:flex">
+            <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="18" height="18" x="3" y="3" rx="2"/><path d="M9 3v18"/></svg>
+          </button>
+
+          <!-- Search Filter -->
+          <div class="flex-1">
+            <div class="flex h-10 max-w-xl items-center gap-2 rounded-xl border bg-[var(--background)] px-3 shadow-sm transition-colors focus-within:border-primary/50 focus-within:ring-2 focus-within:ring-primary/15">
+              <svg class="h-4 w-4 shrink-0 text-[var(--muted-foreground)]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
+              <input id="batchSearchInput" type="text" placeholder="Cari nomor batch, status, atau lokasi..."
+                class="flex-1 bg-transparent text-sm outline-none placeholder:text-[var(--muted-foreground)]">
+              <kbd class="hidden rounded-md border bg-[var(--muted)] px-1.5 py-0.5 text-[11px] font-semibold text-[var(--muted-foreground)] sm:inline">
+                Ctrl K
+              </kbd>
+            </div>
+          </div>
+
+          <!-- Header Actions -->
+          <div class="flex items-center gap-2">
+            <button type="button" onclick="toggleFullscreen()" aria-label="Toggle fullscreen"
+              class="hidden h-9 w-9 items-center justify-center rounded-lg border bg-[var(--background)] text-[var(--muted-foreground)] shadow-sm transition-colors hover:border-primary/40 hover:text-primary md:flex">
+              <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 3 21 3 21 9"/><polyline points="9 21 3 21 3 15"/><line x1="21" x2="14" y1="3" y2="10"/><line x1="3" x2="10" y1="21" y2="14"/></svg>
+            </button>
+
+            <button type="button" onclick="toggleTheme()" aria-label="Toggle theme"
+              class="flex h-9 w-9 items-center justify-center rounded-lg border bg-[var(--background)] text-[var(--muted-foreground)] shadow-sm transition-colors hover:border-primary/40 hover:text-primary">
+              <svg class="hidden h-4 w-4 dark:block" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2"/><path d="M12 20v2"/><path d="m4.93 4.93 1.41 1.41"/><path d="m17.66 17.66 1.41 1.41"/><path d="M2 12h2"/><path d="M20 12h2"/><path d="m6.34 17.66-1.41 1.41"/><path d="m19.07 4.93-1.41 1.41"/></svg>
+              <svg class="h-4 w-4 dark:hidden" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/></svg>
+            </button>
+
+            <button type="button" onclick="loadBatches()" aria-label="Muat ulang data"
+              class="flex h-9 items-center gap-1.5 rounded-lg border bg-[var(--background)] px-2.5 text-xs font-medium text-[var(--muted-foreground)] shadow-sm transition-colors hover:border-primary/40 hover:text-primary">
+              <svg class="h-3.5 w-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 1 1-9-9c2.52 0 4.93 1 6.74 2.74L21 8"/><path d="M21 3v5h-5"/></svg>
+              <span class="hidden sm:inline">Muat Ulang</span>
+            </button>
+
+            <!-- User Menu Pill -->
+            <div class="relative ml-1">
+              <button type="button" onclick="toggleUserMenu()" id="userMenuBtn"
+                class="flex h-9 items-center gap-2 rounded-xl border bg-[var(--background)] px-1.5 shadow-sm transition-colors hover:border-primary/40 sm:px-2.5">
+                <span id="userAvatarInitials" class="flex h-7 w-7 items-center justify-center rounded-lg bg-gradient-to-br from-indigo-500 to-teal-500 text-[11px] font-bold text-white">
+                  CT
+                </span>
+                <span class="hidden text-left md:block">
+                  <span id="orgBadge" class="block text-xs font-semibold leading-none"></span>
+                  <span class="mt-0.5 flex items-center gap-1 text-[11px] text-[var(--muted-foreground)]">
+                    <svg class="h-3 w-3 text-emerald-500" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10"/><path d="m9 12 2 2 4-4"/></svg>
+                    Verified Node
+                  </span>
+                </span>
+                <svg class="hidden h-3.5 w-3.5 text-[var(--muted-foreground)] sm:block" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg>
+              </button>
+
+              <div id="userMenuDropdown" class="dropx-dropdown hidden absolute right-0 mt-2 w-60 p-1.5 z-50">
+                <div class="border-b px-2.5 pb-2 pt-1.5">
+                  <p id="dropdownOrgName" class="truncate text-sm font-semibold"></p>
+                  <p id="dropdownWallet" class="truncate font-mono text-[11px] text-[var(--muted-foreground)]"></p>
+                </div>
+                <div class="py-1">
+                  <a href="/index.html" class="flex items-center gap-2 rounded-md px-2.5 py-2 text-sm transition-colors hover:bg-[var(--muted)]">
+                    <svg class="h-4 w-4 text-[var(--muted-foreground)]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10"/></svg>
+                    Verifikasi Hash Publik
+                  </a>
+                  <button type="button" onclick="logout()" class="flex w-full items-center gap-2 rounded-md px-2.5 py-2 text-sm text-red-500 transition-colors hover:bg-red-500/10">
+                    <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" x2="9" y1="12" y2="12"/></svg>
+                    Keluar
+                  </button>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </header>
+
+      <!-- Scrollable Main Content -->
+      <main id="topOverview" class="flex-1 overflow-y-auto p-4 lg:p-6 space-y-6">
+        <!-- Page Header -->
+        <div class="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between animate-fade-in-up">
+          <div>
+            <nav class="flex items-center gap-1.5 text-xs text-[var(--muted-foreground)]" aria-label="Breadcrumb">
+              <span>Home</span>
+              <span>/</span>
+              <span>Supply Chain</span>
+              <span>/</span>
+              <span class="font-medium text-[var(--foreground)]">Dashboard</span>
+            </nav>
+            <h2 class="mt-1 text-xl font-semibold tracking-tight">Monitoring Distribusi Buah &amp; Ledger</h2>
+            <p class="mt-0.5 text-sm text-[var(--muted-foreground)]">
+              Pantau batch pengiriman hasil panen dari Perkebunan hingga Supermarket secara transparan.
+            </p>
+          </div>
+        </div>
+
+        <!-- 4 DropX Gradient Stat Cards -->
+        <section class="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+          <div class="gradient-primary relative overflow-hidden rounded-xl p-5 text-white animate-fade-in-up">
+            <div class="absolute -right-3 -top-3 h-20 w-20 rounded-full bg-white/10"></div>
+            <div class="absolute -bottom-4 -right-4 h-24 w-24 rounded-full bg-white/5"></div>
+            <div class="relative">
+              <div class="flex items-center justify-between">
+                <p class="text-xs font-medium text-white/80">Total Batch Pengiriman</p>
+                <div class="flex h-8 w-8 items-center justify-center rounded-md bg-white/15">
+                  <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 21.73a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73z"/></svg>
+                </div>
+              </div>
+              <p id="statTotalBatches" class="mt-2 text-2xl font-bold">0</p>
+              <p class="mt-1.5 text-xs text-white/75">Tercatat di database &amp; ledger</p>
+            </div>
+          </div>
+
+          <div class="gradient-success relative overflow-hidden rounded-xl p-5 text-white animate-fade-in-up">
+            <div class="absolute -right-3 -top-3 h-20 w-20 rounded-full bg-white/10"></div>
+            <div class="absolute -bottom-4 -right-4 h-24 w-24 rounded-full bg-white/5"></div>
+            <div class="relative">
+              <div class="flex items-center justify-between">
+                <p class="text-xs font-medium text-white/80">Total Volume Berat</p>
+                <div class="flex h-8 w-8 items-center justify-center rounded-md bg-white/15">
+                  <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 2 3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4Z"/><path d="M3 6h18"/><path d="M16 10a4 4 0 0 1-8 0"/></svg>
+                </div>
+              </div>
+              <p id="statTotalWeight" class="mt-2 text-2xl font-bold">0 kg</p>
+              <p class="mt-1.5 text-xs text-white/75">Akumulasi komoditas buah segar</p>
+            </div>
+          </div>
+
+          <div class="gradient-ocean relative overflow-hidden rounded-xl p-5 text-white animate-fade-in-up">
+            <div class="absolute -right-3 -top-3 h-20 w-20 rounded-full bg-white/10"></div>
+            <div class="absolute -bottom-4 -right-4 h-24 w-24 rounded-full bg-white/5"></div>
+            <div class="relative">
+              <div class="flex items-center justify-between">
+                <p class="text-xs font-medium text-white/80">Batch Selesai (Completed)</p>
+                <div class="flex h-8 w-8 items-center justify-center rounded-md bg-white/15">
+                  <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/></svg>
+                </div>
+              </div>
+              <p id="statCompletedBatches" class="mt-2 text-2xl font-bold">0</p>
+              <p class="mt-1.5 text-xs text-white/75">Diterima &amp; diverifikasi supermarket</p>
+            </div>
+          </div>
+
+          <div class="gradient-sunset relative overflow-hidden rounded-xl p-5 text-white animate-fade-in-up">
+            <div class="absolute -right-3 -top-3 h-20 w-20 rounded-full bg-white/10"></div>
+            <div class="absolute -bottom-4 -right-4 h-24 w-24 rounded-full bg-white/5"></div>
+            <div class="relative">
+              <div class="flex items-center justify-between">
+                <p class="text-xs font-medium text-white/80">Transaksi Blockchain</p>
+                <div class="flex h-8 w-8 items-center justify-center rounded-md bg-white/15">
+                  <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10"/></svg>
+                </div>
+              </div>
+              <p id="statTotalTx" class="mt-2 text-2xl font-bold">0</p>
+              <p class="mt-1.5 text-xs text-white/75">Bukti hash tercatat di ledger</p>
+            </div>
+          </div>
+        </section>
+
+        <!-- Notifikasi Status -->
+        <div id="statusToast" class="hidden rounded-xl px-4 py-3 text-sm font-medium border"></div>
+
+        <!-- Panel Aksi Khusus Role Perkebunan -->
+        <section id="plantationCreatePanel" class="dropx-card hidden overflow-hidden">
+          <div class="border-b px-6 py-4 flex items-center justify-between">
+            <div>
+              <h3 class="text-base font-semibold">+ Buat Batch Pengiriman Baru (Buah Campuran)</h3>
+              <p class="text-xs text-[var(--muted-foreground)]">Catat batch panen baru beserta komposisi buah ke ledger blockchain.</p>
+            </div>
+            <span class="rounded-full bg-primary/10 px-2.5 py-0.5 text-xs font-medium text-primary">Khusus Perkebunan</span>
+          </div>
+          <form id="createBatchForm" class="p-6 grid md:grid-cols-3 gap-4">
+            <div class="space-y-1.5">
+              <label for="newTrackingNumber" class="block text-xs font-medium text-[var(--muted-foreground)]">Nomor Batch</label>
+              <input type="text" id="newTrackingNumber" value="CT-2026-002" required class="dropx-input h-9 px-3 py-1">
+            </div>
+            <div class="space-y-1.5">
+              <label for="newHarvestDate" class="block text-xs font-medium text-[var(--muted-foreground)]">Tanggal Panen</label>
+              <input type="date" id="newHarvestDate" value="2026-11-24" required class="dropx-input h-9 px-3 py-1">
+            </div>
+            <div class="space-y-1.5">
+              <label for="newCondition" class="block text-xs font-medium text-[var(--muted-foreground)]">Kondisi &amp; Kemasan</label>
+              <input type="text" id="newCondition" value="Segar, Grade A, Crate Plastik" required class="dropx-input h-9 px-3 py-1">
+            </div>
+
+            <div class="md:col-span-3 grid grid-cols-2 md:grid-cols-4 gap-3 rounded-xl border bg-[var(--muted)]/50 p-4">
+              <div class="space-y-1">
+                <label for="qtyPisang" class="text-xs font-medium text-[var(--muted-foreground)]">Pisang (kg)</label>
+                <input type="number" min="0" step="any" id="qtyPisang" value="100" class="dropx-input h-9 px-2.5 py-1">
+              </div>
+              <div class="space-y-1">
+                <label for="qtyMangga" class="text-xs font-medium text-[var(--muted-foreground)]">Mangga (kg)</label>
+                <input type="number" min="0" step="any" id="qtyMangga" value="80" class="dropx-input h-9 px-2.5 py-1">
+              </div>
+              <div class="space-y-1">
+                <label for="qtyJeruk" class="text-xs font-medium text-[var(--muted-foreground)]">Jeruk (kg)</label>
+                <input type="number" min="0" step="any" id="qtyJeruk" value="70" class="dropx-input h-9 px-2.5 py-1">
+              </div>
+              <div class="space-y-1">
+                <label for="qtyApel" class="text-xs font-medium text-[var(--muted-foreground)]">Apel (kg)</label>
+                <input type="number" min="0" step="any" id="qtyApel" value="50" class="dropx-input h-9 px-2.5 py-1">
+              </div>
+            </div>
+
+            <div class="md:col-span-3 flex justify-end">
+              <button id="createBatchBtn" type="submit"
+                class="flex h-9 items-center gap-2 rounded-lg bg-primary px-5 text-sm font-medium text-white shadow-sm transition-colors hover:bg-primary-600 disabled:opacity-60">
+                Simpan &amp; Catat ke Blockchain
+              </button>
+            </div>
+          </form>
+        </section>
+
+        <!-- Daftar Batch Aktif -->
+        <div id="batchesContainer" class="space-y-6"></div>
+
+        <!-- DropX Footer -->
+        <footer class="mt-8 flex flex-col gap-2 border-t pt-4 text-xs text-[var(--muted-foreground)] sm:flex-row sm:items-center sm:justify-between">
+          <span>&copy; 2026 ChainTrack Agro &bull; Hyperledger Besu Supply Chain</span>
+          <span>Agricultural Traceability &amp; Ledger Dashboard</span>
+        </footer>
+      </main>
+    </div>
+  </div>
 
   <script src="/app.js"></script>
 </body>

@@ -3,20 +3,96 @@ const user = JSON.parse(localStorage.getItem('ct_user') || 'null');
 
 if (!token || !user) {
   window.location.href = '/index.html';
-}
+} else {
+  document.getElementById('orgBadge').textContent = `${user.org_name} (${user.role.toUpperCase()})`;
+  document.getElementById('walletBadge').textContent = `Wallet: ${user.wallet}`;
 
-document.getElementById('orgBadge').textContent = `${user.org_name} (${user.role.toUpperCase()})`;
-document.getElementById('walletBadge').textContent = `Wallet: ${user.wallet}`;
+  const dropdownOrgEl = document.getElementById('dropdownOrgName');
+  const dropdownWalletEl = document.getElementById('dropdownWallet');
+  const avatarInitialsEl = document.getElementById('userAvatarInitials');
+  if (dropdownOrgEl) dropdownOrgEl.textContent = `${user.org_name} (${user.role.toUpperCase()})`;
+  if (dropdownWalletEl) dropdownWalletEl.textContent = user.wallet || '';
+  if (avatarInitialsEl && user.org_name) {
+    const initials = user.org_name
+      .split(/\s+/)
+      .slice(0, 2)
+      .map((w) => w[0]?.toUpperCase() || '')
+      .join('');
+    avatarInitialsEl.textContent = initials || 'CT';
+  }
 
-if (user.role === 'plantation') {
-  document.getElementById('plantationCreatePanel').classList.remove('hidden');
-  const dateInput = document.getElementById('newHarvestDate');
-  if (dateInput && !dateInput.value) {
-    dateInput.value = new Date().toISOString().slice(0, 10);
+  if (user.role === 'plantation') {
+    document.getElementById('plantationCreatePanel').classList.remove('hidden');
+    document.getElementById('navCreateBatch')?.classList.remove('hidden');
+    const dateInput = document.getElementById('newHarvestDate');
+    if (dateInput && !dateInput.value) {
+      dateInput.value = new Date().toISOString().slice(0, 10);
+    }
   }
 }
 
+let allBatches = [];
 let toastTimer = null;
+let sidebarCollapsed = localStorage.getItem('ct_sidebar_collapsed') === 'true';
+
+function applySidebarCollapse() {
+  const sidebar = document.getElementById('appSidebar');
+  if (!sidebar) return;
+  sidebar.classList.toggle('w-[60px]', sidebarCollapsed);
+  sidebar.classList.toggle('w-[252px]', !sidebarCollapsed);
+  sidebar.querySelectorAll('.sidebar-label').forEach((el) => {
+    el.classList.toggle('lg:hidden', sidebarCollapsed);
+  });
+}
+
+applySidebarCollapse();
+
+function toggleCollapseSidebar() {
+  sidebarCollapsed = !sidebarCollapsed;
+  localStorage.setItem('ct_sidebar_collapsed', String(sidebarCollapsed));
+  applySidebarCollapse();
+}
+
+function setMobileSidebar(open) {
+  const sidebar = document.getElementById('appSidebar');
+  const backdrop = document.getElementById('sidebarBackdrop');
+  if (!sidebar || !backdrop) return;
+  sidebar.classList.toggle('-translate-x-full', !open);
+  sidebar.classList.toggle('translate-x-0', open);
+  backdrop.classList.toggle('hidden', !open);
+}
+
+function toggleTheme() {
+  const isDark = document.documentElement.classList.toggle('dark');
+  localStorage.setItem('ct_theme', isDark ? 'dark' : 'light');
+}
+
+function toggleFullscreen() {
+  if (!document.fullscreenElement) {
+    document.documentElement.requestFullscreen?.();
+  } else {
+    document.exitFullscreen?.();
+  }
+}
+
+function toggleUserMenu() {
+  document.getElementById('userMenuDropdown')?.classList.toggle('hidden');
+}
+
+document.addEventListener('click', (e) => {
+  const dropdown = document.getElementById('userMenuDropdown');
+  const btn = document.getElementById('userMenuBtn');
+  if (dropdown && btn && !dropdown.contains(e.target) && !btn.contains(e.target)) {
+    dropdown.classList.add('hidden');
+  }
+});
+
+document.addEventListener('keydown', (e) => {
+  if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
+    e.preventDefault();
+    document.getElementById('batchSearchInput')?.focus();
+  }
+});
 
 function escapeHtml(value) {
   return String(value ?? '')
@@ -40,15 +116,15 @@ function formatTimestamp(ts) {
 function getStatusBadgeClass(status) {
   switch (status) {
     case 'Completed':
-      return 'bg-emerald-500/20 text-emerald-300 border-emerald-500/40';
+      return 'bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 border-emerald-500/30';
     case 'ShippedToWarehouse':
     case 'ShippedToSupermarket':
-      return 'bg-sky-500/20 text-sky-300 border-sky-500/40';
+      return 'bg-sky-500/15 text-sky-600 dark:text-sky-400 border-sky-500/30';
     case 'HarvestedAndPacked':
     case 'ReceivedAtWarehouse':
-      return 'bg-teal-500/20 text-teal-300 border-teal-500/40';
+      return 'bg-primary/15 text-primary border-primary/30';
     default:
-      return 'bg-amber-500/20 text-amber-300 border-amber-500/40';
+      return 'bg-amber-500/15 text-amber-600 dark:text-amber-400 border-amber-500/30';
   }
 }
 
@@ -57,8 +133,8 @@ function showToast(message, isError = false) {
   if (!toast) return;
   toast.textContent = message;
   toast.className = isError
-    ? 'rounded-xl px-4 py-3 text-sm font-medium border bg-rose-950/70 text-rose-300 border-rose-800'
-    : 'rounded-xl px-4 py-3 text-sm font-medium border bg-emerald-950/70 text-emerald-300 border-emerald-800';
+    ? 'rounded-xl px-4 py-3 text-sm font-medium border border-red-500/30 bg-red-500/10 text-red-600 dark:text-red-400'
+    : 'rounded-xl px-4 py-3 text-sm font-medium border border-emerald-500/30 bg-emerald-500/10 text-emerald-600 dark:text-emerald-400';
   toast.classList.remove('hidden');
 
   if (toastTimer) clearTimeout(toastTimer);
@@ -82,7 +158,8 @@ async function copyTxHash(txHash, btn) {
 }
 
 function logout() {
-  localStorage.clear();
+  localStorage.removeItem('ct_token');
+  localStorage.removeItem('ct_user');
   window.location.href = '/index.html';
 }
 
@@ -95,6 +172,129 @@ function suggestNextTrackingNumber(batches) {
     idx++;
   }
   input.value = `CT-2026-${String(idx).padStart(3, '0')}`;
+}
+
+function updateSummaryStats(batches) {
+  const totalBatches = batches.length;
+  const totalWeight = batches.reduce((sum, b) => sum + Number(b.total_weight_kg || 0), 0);
+  const completedCount = batches.filter((b) => b.status === 'Completed').length;
+  const totalTx = batches.reduce((sum, b) => sum + (b.transactions || []).length, 0);
+
+  const elBatches = document.getElementById('statTotalBatches');
+  const elWeight = document.getElementById('statTotalWeight');
+  const elCompleted = document.getElementById('statCompletedBatches');
+  const elTx = document.getElementById('statTotalTx');
+  const elSideBadge = document.getElementById('sidebarBatchCount');
+
+  if (elBatches) elBatches.textContent = totalBatches;
+  if (elWeight) elWeight.textContent = `${totalWeight.toLocaleString('id-ID')} kg`;
+  if (elCompleted) elCompleted.textContent = completedCount;
+  if (elTx) elTx.textContent = totalTx;
+  if (elSideBadge) elSideBadge.textContent = totalBatches;
+}
+
+function renderBatches(batches) {
+  const container = document.getElementById('batchesContainer');
+  container.innerHTML = '';
+
+  if (batches.length === 0) {
+    container.innerHTML = `
+      <div class="dropx-card p-10 text-center text-sm text-[var(--muted-foreground)]">
+        Belum ada batch pengiriman yang cocok.
+      </div>`;
+    return;
+  }
+
+  batches.forEach((batch) => {
+    const itemsHtml = (batch.items || []).map((item) => `
+      <div class="rounded-lg border bg-[var(--muted)]/50 p-3 flex justify-between items-center">
+        <div>
+          <p class="font-semibold text-sm">${escapeHtml(item.fruit_name)}</p>
+          <p class="text-xs text-[var(--muted-foreground)]">Awal: ${escapeHtml(item.quantity_kg)} kg</p>
+        </div>
+        <div class="text-right">
+          <span class="inline-flex items-center rounded-full bg-emerald-500/10 px-2.5 py-0.5 text-xs font-medium text-emerald-600 dark:text-emerald-400">
+            Terverifikasi: ${escapeHtml(item.verified_kg)} kg
+          </span>
+        </div>
+      </div>
+    `).join('');
+
+    const historyHtml = (batch.histories || []).map((h) => `
+      <div class="relative border-l-2 border-primary/50 pl-4 py-1">
+        <span class="absolute -left-[5px] top-2 h-2 w-2 rounded-full bg-primary"></span>
+        <p class="text-xs font-semibold text-primary">${escapeHtml(h.status)} — <span class="text-[var(--foreground)]">${escapeHtml(h.location)}</span></p>
+        <p class="text-xs text-[var(--muted-foreground)] mt-0.5">${escapeHtml(h.notes)}</p>
+        <p class="text-[11px] text-[var(--muted-foreground)] opacity-80 mt-0.5">${formatTimestamp(h.timestamp)} (${escapeHtml(h.actor_role)})</p>
+      </div>
+    `).join('');
+
+    const txHtml = (batch.transactions || []).map((tx) => `
+      <div class="rounded-lg border bg-[var(--muted)]/50 p-3 text-xs font-mono break-all">
+        <div class="flex justify-between items-center font-sans font-semibold mb-1">
+          <span class="text-primary">${escapeHtml(tx.action)}</span>
+          <div class="flex items-center gap-2">
+            <span class="text-[var(--muted-foreground)]">Block #${escapeHtml(tx.block_number)}</span>
+            <button type="button" onclick="copyTxHash('${escapeHtml(tx.tx_hash)}', this)"
+              class="rounded-md border bg-[var(--card)] px-2 py-0.5 text-[11px] font-medium text-[var(--foreground)] transition-colors hover:border-primary/40 hover:text-primary">
+              Salin
+            </button>
+          </div>
+        </div>
+        <p class="text-[var(--muted-foreground)] text-[11px]">Hash: ${escapeHtml(tx.tx_hash)}</p>
+        <p class="text-emerald-600 dark:text-emerald-400 font-sans text-[11px] font-medium mt-1">${escapeHtml(tx.status)}</p>
+      </div>
+    `).join('');
+
+    const actionButtons = renderRoleActions(batch);
+
+    const card = document.createElement('div');
+    card.className = 'dropx-card p-6 space-y-5 animate-fade-in-up';
+    card.innerHTML = `
+      <div class="flex flex-wrap justify-between items-start gap-4 border-b pb-4">
+        <div>
+          <div class="flex flex-wrap items-center gap-2.5">
+            <h3 class="text-lg font-bold tracking-tight">${escapeHtml(batch.tracking_number)}</h3>
+            <span class="inline-flex items-center rounded-full border px-2.5 py-0.5 text-xs font-semibold ${getStatusBadgeClass(batch.status)}">
+              ${escapeHtml(batch.status)}
+            </span>
+          </div>
+          <p class="text-xs text-[var(--muted-foreground)] mt-1.5">
+            Asal: <b class="text-[var(--foreground)]">${escapeHtml(batch.plantation_name)}</b> → Gudang: <b class="text-[var(--foreground)]">${escapeHtml(batch.warehouse_name)}</b> → Tujuan: <b class="text-[var(--foreground)]">${escapeHtml(batch.supermarket_name)}</b>
+          </p>
+          <p class="text-xs text-[var(--muted-foreground)] mt-1">
+            Panen: ${escapeHtml(batch.harvest_date)} | Kondisi: ${escapeHtml(batch.condition_note)} | Lokasi Penyimpanan: <span class="font-medium text-emerald-600 dark:text-emerald-400">${escapeHtml(batch.storage_location)}</span>
+          </p>
+        </div>
+        <div class="text-right">
+          <p class="text-2xl font-bold text-primary">${escapeHtml(batch.total_weight_kg)} kg</p>
+          <p class="text-[11px] font-mono text-[var(--muted-foreground)]">Doc Hash: ${escapeHtml((batch.offchain_hash || '').slice(0, 24))}...</p>
+        </div>
+      </div>
+
+      <!-- Komposisi Buah -->
+      <div>
+        <h4 class="text-[11px] uppercase tracking-wider text-[var(--muted-foreground)] font-semibold mb-2.5">Komposisi Buah-buahan Campuran (${(batch.items || []).length} Jenis)</h4>
+        <div class="grid grid-cols-2 md:grid-cols-4 gap-3">${itemsHtml}</div>
+      </div>
+
+      <!-- Panel Aksi Organisasi -->
+      ${actionButtons}
+
+      <!-- Riwayat & Blockchain -->
+      <div class="grid md:grid-cols-2 gap-6 pt-2">
+        <div>
+          <h4 class="text-[11px] uppercase tracking-wider text-[var(--muted-foreground)] font-semibold mb-3">Riwayat Tracking Distribusi</h4>
+          <div class="space-y-3 pl-1">${historyHtml}</div>
+        </div>
+        <div>
+          <h4 class="text-[11px] uppercase tracking-wider text-[var(--muted-foreground)] font-semibold mb-3">Bukti Transaksi Blockchain</h4>
+          <div class="space-y-2 max-h-60 overflow-y-auto pr-1">${txHtml}</div>
+        </div>
+      </div>
+    `;
+    container.appendChild(card);
+  });
 }
 
 async function loadBatches() {
@@ -114,119 +314,43 @@ async function loadBatches() {
       throw new Error(batches.error || 'Gagal memuat data batch');
     }
 
-    container.innerHTML = '';
-
-    if (batches.length === 0) {
-      container.innerHTML = `
-        <div class="bg-slate-900 border border-slate-800 rounded-xl p-8 text-center text-slate-400 text-sm">
-          Belum ada batch pengiriman tercatat.
-        </div>`;
-      return;
-    }
+    allBatches = batches;
+    updateSummaryStats(allBatches);
 
     if (user.role === 'plantation') {
-      suggestNextTrackingNumber(batches);
+      suggestNextTrackingNumber(allBatches);
     }
 
-    batches.forEach(batch => {
-      const itemsHtml = (batch.items || []).map(item => `
-        <div class="bg-slate-950 p-3 rounded-lg border border-slate-800 flex justify-between items-center">
-          <div>
-            <p class="font-semibold text-sm">${escapeHtml(item.fruit_name)}</p>
-            <p class="text-xs text-slate-400">Awal: ${escapeHtml(item.quantity_kg)} kg</p>
-          </div>
-          <div class="text-right">
-            <span class="text-xs px-2 py-0.5 rounded bg-emerald-950 text-emerald-400 border border-emerald-800">
-              Terverifikasi: ${escapeHtml(item.verified_kg)} kg
-            </span>
-          </div>
-        </div>
-      `).join('');
+    const query = (document.getElementById('batchSearchInput')?.value || '').trim().toLowerCase();
+    const filtered = query
+      ? allBatches.filter((b) =>
+          [b.tracking_number, b.status, b.storage_location, b.condition_note]
+            .some((v) => String(v || '').toLowerCase().includes(query))
+        )
+      : allBatches;
 
-      const historyHtml = (batch.histories || []).map(h => `
-        <div class="border-l-2 border-emerald-500 pl-3 py-1">
-          <p class="text-xs font-bold text-emerald-400">${escapeHtml(h.status)} — <span class="text-slate-300">${escapeHtml(h.location)}</span></p>
-          <p class="text-xs text-slate-400">${escapeHtml(h.notes)}</p>
-          <p class="text-[11px] text-slate-500">${formatTimestamp(h.timestamp)} (${escapeHtml(h.actor_role)})</p>
-        </div>
-      `).join('');
-
-      const txHtml = (batch.transactions || []).map(tx => `
-        <div class="text-xs bg-slate-950 p-2.5 rounded border border-slate-800 font-mono break-all">
-          <div class="flex justify-between items-center text-amber-400 font-sans font-semibold mb-1">
-            <span>${escapeHtml(tx.action)}</span>
-            <div class="flex items-center gap-2">
-              <span>Block #${escapeHtml(tx.block_number)}</span>
-              <button type="button" onclick="copyTxHash('${escapeHtml(tx.tx_hash)}', this)"
-                class="px-2 py-0.5 text-[10px] rounded bg-slate-800 hover:bg-slate-700 text-slate-300 border border-slate-700 transition">
-                Salin
-              </button>
-            </div>
-          </div>
-          <p class="text-slate-400 text-[11px]">Hash: ${escapeHtml(tx.tx_hash)}</p>
-          <p class="text-emerald-500 font-sans text-[11px] mt-0.5">${escapeHtml(tx.status)}</p>
-        </div>
-      `).join('');
-
-      const actionButtons = renderRoleActions(batch);
-
-      const card = document.createElement('div');
-      card.className = 'bg-slate-900 border border-slate-800 rounded-xl p-6 shadow-lg space-y-5';
-      card.innerHTML = `
-        <div class="flex flex-wrap justify-between items-start gap-4 border-b border-slate-800 pb-4">
-          <div>
-            <div class="flex items-center gap-3">
-              <h3 class="text-xl font-bold text-white">${escapeHtml(batch.tracking_number)}</h3>
-              <span class="px-3 py-1 rounded-full text-xs font-bold border ${getStatusBadgeClass(batch.status)}">
-                ${escapeHtml(batch.status)}
-              </span>
-            </div>
-            <p class="text-xs text-slate-400 mt-1">
-              Asal: <b>${escapeHtml(batch.plantation_name)}</b> → Gudang: <b>${escapeHtml(batch.warehouse_name)}</b> → Tujuan: <b>${escapeHtml(batch.supermarket_name)}</b>
-            </p>
-            <p class="text-xs text-slate-400 mt-0.5">
-              Panen: ${escapeHtml(batch.harvest_date)} | Kondisi: ${escapeHtml(batch.condition_note)} | Lokasi Penyimpanan: <span class="text-emerald-400">${escapeHtml(batch.storage_location)}</span>
-            </p>
-          </div>
-          <div class="text-right">
-            <p class="text-2xl font-bold text-emerald-400">${escapeHtml(batch.total_weight_kg)} kg</p>
-            <p class="text-[11px] font-mono text-slate-500">Doc Hash: ${escapeHtml((batch.offchain_hash || '').slice(0, 24))}...</p>
-          </div>
-        </div>
-
-        <!-- Komposisi Buah -->
-        <div>
-          <h4 class="text-xs uppercase tracking-wider text-slate-400 font-semibold mb-2">Komposisi Buah-buahan Campuran (${(batch.items || []).length} Jenis)</h4>
-          <div class="grid grid-cols-2 md:grid-cols-4 gap-3">${itemsHtml}</div>
-        </div>
-
-        <!-- Panel Aksi Organisasi -->
-        ${actionButtons}
-
-        <!-- Riwayat & Blockchain -->
-        <div class="grid md:grid-cols-2 gap-6 pt-2">
-          <div>
-            <h4 class="text-xs uppercase tracking-wider text-slate-400 font-semibold mb-3">Riwayat Tracking Distribusi</h4>
-            <div class="space-y-3">${historyHtml}</div>
-          </div>
-          <div>
-            <h4 class="text-xs uppercase tracking-wider text-slate-400 font-semibold mb-3">Bukti Transaksi Blockchain</h4>
-            <div class="space-y-2 max-h-60 overflow-y-auto">${txHtml}</div>
-          </div>
-        </div>
-      `;
-      container.appendChild(card);
-    });
+    renderBatches(filtered);
   } catch (err) {
     container.innerHTML = `
-      <div class="bg-rose-950/40 border border-rose-800 rounded-xl p-6 text-center space-y-3">
-        <p class="text-sm text-rose-300 font-medium">${escapeHtml(err.message || 'Gagal memuat data dari server')}</p>
-        <button type="button" onclick="loadBatches()" class="px-4 py-1.5 bg-slate-800 hover:bg-slate-700 rounded-lg text-xs text-slate-200 border border-slate-700">
+      <div class="dropx-card border-red-500/30 bg-red-500/10 p-6 text-center space-y-3">
+        <p class="text-sm text-red-600 dark:text-red-400 font-medium">${escapeHtml(err.message || 'Gagal memuat data dari server')}</p>
+        <button type="button" onclick="loadBatches()" class="rounded-lg border bg-[var(--card)] px-4 py-1.5 text-xs font-medium transition-colors hover:border-primary/40 hover:text-primary">
           Coba Lagi
         </button>
       </div>`;
   }
 }
+
+document.getElementById('batchSearchInput')?.addEventListener('input', (e) => {
+  const query = e.target.value.trim().toLowerCase();
+  const filtered = query
+    ? allBatches.filter((b) =>
+        [b.tracking_number, b.status, b.storage_location, b.condition_note]
+          .some((v) => String(v || '').toLowerCase().includes(query))
+      )
+    : allBatches;
+  renderBatches(filtered);
+});
 
 function renderRoleActions(batch) {
   const weightLabel = `${Number(batch.total_weight_kg)} kg`;
@@ -234,19 +358,19 @@ function renderRoleActions(batch) {
 
   if (user.role === 'plantation') {
     if (batch.status === 'Created') {
-      return `<div class="bg-slate-800/60 p-4 rounded-lg border border-slate-700 flex flex-wrap items-center justify-between gap-3">
-        <span class="text-sm">Tahap 1: Catat proses panen & pengemasan sebelum pengiriman.</span>
+      return `<div class="rounded-xl border border-primary/25 bg-primary/5 p-4 flex flex-wrap items-center justify-between gap-3">
+        <span class="text-sm font-medium">Tahap 1: Catat proses panen &amp; pengemasan sebelum pengiriman.</span>
         <button type="button" onclick="updateStatus(${batch.id}, 'HarvestedAndPacked', 'Perkebunan A', 'Panen selesai & dikemas dalam crate berventilasi', null, this)"
-          class="px-4 py-2 bg-emerald-500 hover:bg-emerald-600 disabled:opacity-60 text-slate-950 font-semibold rounded-lg text-xs transition">
-          Catat Panen & Pengemasan
+          class="h-9 px-4 bg-primary hover:bg-primary-600 disabled:opacity-60 text-white font-medium rounded-lg text-xs shadow-sm transition-colors">
+          Catat Panen &amp; Pengemasan
         </button>
       </div>`;
     }
     if (batch.status === 'HarvestedAndPacked') {
-      return `<div class="bg-slate-800/60 p-4 rounded-lg border border-slate-700 flex flex-wrap items-center justify-between gap-3">
-        <span class="text-sm">Tahap 2: Kirim batch ke Gudang Distribusi B.</span>
+      return `<div class="rounded-xl border border-amber-500/25 bg-amber-500/10 p-4 flex flex-wrap items-center justify-between gap-3">
+        <span class="text-sm font-medium">Tahap 2: Kirim batch ke Gudang Distribusi B.</span>
         <button type="button" onclick="updateStatus(${batch.id}, 'ShippedToWarehouse', 'Perjalanan ke Gudang B', 'Armada truk berpendingin berangkat menuju Gudang Distribusi B', null, this)"
-          class="px-4 py-2 bg-amber-500 hover:bg-amber-600 disabled:opacity-60 text-slate-950 font-semibold rounded-lg text-xs transition">
+          class="h-9 px-4 bg-amber-500 hover:bg-amber-600 disabled:opacity-60 text-white font-medium rounded-lg text-xs shadow-sm transition-colors">
           Kirim Batch ke Gudang
         </button>
       </div>`;
@@ -255,19 +379,19 @@ function renderRoleActions(batch) {
 
   if (user.role === 'warehouse') {
     if (batch.status === 'ShippedToWarehouse') {
-      return `<div class="bg-slate-800/60 p-4 rounded-lg border border-slate-700 flex flex-wrap items-center justify-between gap-3">
-        <span class="text-sm">Tahap 3: Terima batch & verifikasi total berat ${escapeHtml(weightLabel)} di Gudang B.</span>
+      return `<div class="rounded-xl border border-emerald-500/25 bg-emerald-500/10 p-4 flex flex-wrap items-center justify-between gap-3">
+        <span class="text-sm font-medium">Tahap 3: Terima batch &amp; verifikasi total berat ${escapeHtml(weightLabel)} di Gudang B.</span>
         <button type="button" onclick="updateStatus(${batch.id}, 'ReceivedAtWarehouse', 'Gudang Distribusi B', 'Diterima di Gudang B. Kuantitas ${fruitCount} jenis buah (${escapeHtml(weightLabel)}) sesuai & kondisi segar', 'Cold Storage Zone B-04', this)"
-          class="px-4 py-2 bg-emerald-500 hover:bg-emerald-600 disabled:opacity-60 text-slate-950 font-semibold rounded-lg text-xs transition">
-          Terima & Verifikasi Kuantitas
+          class="h-9 px-4 bg-emerald-600 hover:bg-emerald-700 disabled:opacity-60 text-white font-medium rounded-lg text-xs shadow-sm transition-colors">
+          Terima &amp; Verifikasi Kuantitas
         </button>
       </div>`;
     }
     if (batch.status === 'ReceivedAtWarehouse') {
-      return `<div class="bg-slate-800/60 p-4 rounded-lg border border-slate-700 flex flex-wrap items-center justify-between gap-3">
-        <span class="text-sm">Tahap 4: Kirim batch dari Cold Storage Zone B-04 ke Supermarket C.</span>
+      return `<div class="rounded-xl border border-amber-500/25 bg-amber-500/10 p-4 flex flex-wrap items-center justify-between gap-3">
+        <span class="text-sm font-medium">Tahap 4: Kirim batch dari Cold Storage Zone B-04 ke Supermarket C.</span>
         <button type="button" onclick="updateStatus(${batch.id}, 'ShippedToSupermarket', 'Perjalanan ke Supermarket C', 'Dikirim dari Cold Storage Zone B-04 menuju Supermarket C', 'Dalam Pengiriman ke Supermarket', this)"
-          class="px-4 py-2 bg-amber-500 hover:bg-amber-600 disabled:opacity-60 text-slate-950 font-semibold rounded-lg text-xs transition">
+          class="h-9 px-4 bg-amber-500 hover:bg-amber-600 disabled:opacity-60 text-white font-medium rounded-lg text-xs shadow-sm transition-colors">
           Kirim ke Supermarket
         </button>
       </div>`;
@@ -276,10 +400,10 @@ function renderRoleActions(batch) {
 
   if (user.role === 'supermarket') {
     if (batch.status === 'ShippedToSupermarket') {
-      return `<div class="bg-slate-800/60 p-4 rounded-lg border border-slate-700 flex flex-wrap items-center justify-between gap-3">
-        <span class="text-sm">Tahap Final: Cocokkan jumlah (${escapeHtml(weightLabel)}) & konfirmasi penerimaan di Supermarket C.</span>
+      return `<div class="rounded-xl border border-emerald-500/25 bg-emerald-500/10 p-4 flex flex-wrap items-center justify-between gap-3">
+        <span class="text-sm font-medium">Tahap Final: Cocokkan jumlah (${escapeHtml(weightLabel)}) &amp; konfirmasi penerimaan di Supermarket C.</span>
         <button type="button" onclick="updateStatus(${batch.id}, 'Completed', 'Supermarket C', 'Produk diterima & diverifikasi lengkap oleh Supermarket C. Siklus Selesai.', 'Display Buah Segar Supermarket C', this)"
-          class="px-4 py-2 bg-emerald-500 hover:bg-emerald-600 disabled:opacity-60 text-slate-950 font-semibold rounded-lg text-xs transition">
+          class="h-9 px-4 bg-emerald-600 hover:bg-emerald-700 disabled:opacity-60 text-white font-medium rounded-lg text-xs shadow-sm transition-colors">
           Konfirmasi Penerimaan (Completed)
         </button>
       </div>`;
@@ -388,4 +512,6 @@ document.getElementById('createBatchForm')?.addEventListener('submit', async (e)
   }
 });
 
-loadBatches();
+if (token && user) {
+  loadBatches();
+}

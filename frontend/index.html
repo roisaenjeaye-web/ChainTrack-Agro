@@ -4,68 +4,164 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>ChainTrack Agro — Login & Verifikasi</title>
-  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 40'%3E%3Crect width='40' height='40' rx='8' fill='%2310b981'/%3E%3Ctext x='50%25' y='55%25' dominant-baseline='middle' text-anchor='middle' font-family='sans-serif' font-weight='bold' font-size='18' fill='%23020617'%3ECT%3C/text%3E%3C/svg%3E">
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 40'%3E%3Crect width='40' height='40' rx='10' fill='%236366f1'/%3E%3Ctext x='50%25' y='55%25' dominant-baseline='middle' text-anchor='middle' font-family='sans-serif' font-weight='bold' font-size='18' fill='%23ffffff'%3ECT%3C/text%3E%3C/svg%3E">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Geist+Mono:wght@400;500;600&family=Geist:wght@400;500;600;700&display=swap" rel="stylesheet">
   <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          colors: {
+            primary: { DEFAULT: '#6366f1', 50: '#eef2ff', 100: '#e0e7ff', 500: '#6366f1', 600: '#4f46e5', 700: '#4338ca' }
+          }
+        }
+      }
+    };
+    if (localStorage.getItem('ct_theme') === 'dark') {
+      document.documentElement.classList.add('dark');
+    }
+  </script>
+  <link rel="stylesheet" href="/styles.css">
 </head>
-<body class="bg-slate-900 text-slate-100 min-h-screen flex items-center justify-center p-4">
-  <div class="max-w-4xl w-full grid md:grid-cols-2 gap-6">
-    <!-- Login Card -->
-    <div class="bg-slate-800 p-8 rounded-2xl border border-slate-700 shadow-xl">
-      <div class="flex items-center gap-3 mb-6">
-        <div class="w-10 h-10 rounded-lg bg-emerald-500 flex items-center justify-center font-bold text-slate-900 text-xl">CT</div>
+<body class="min-h-screen flex flex-col antialiased">
+  <!-- Top Bar -->
+  <header class="dropx-header sticky top-0 z-20 border-b backdrop-blur">
+    <div class="mx-auto flex h-[64px] max-w-5xl items-center justify-between px-4 sm:px-6">
+      <div class="flex items-center gap-2.5">
+        <div class="gradient-primary flex h-9 w-9 items-center justify-center rounded-lg text-sm font-bold text-white shadow-sm">
+          CT
+        </div>
         <div>
-          <h1 class="text-xl font-bold">ChainTrack Agro</h1>
-          <p class="text-xs text-slate-400">Hyperledger Besu Supply Chain</p>
+          <p class="text-[15px] font-bold leading-none">ChainTrack Agro</p>
+          <p class="mt-1 text-[11px] font-semibold uppercase tracking-[0.16em] text-[var(--muted-foreground)]">
+            Hyperledger Besu Supply Chain
+          </p>
         </div>
       </div>
 
-      <form id="loginForm" class="space-y-4">
-        <div>
-          <label class="block text-sm text-slate-300 mb-1">Username Organisasi</label>
-          <input type="text" id="username" required placeholder="perkebunan / gudang / supermarket"
-            class="w-full px-4 py-2.5 rounded-lg bg-slate-900 border border-slate-600 focus:border-emerald-500 outline-none">
-        </div>
-        <div>
-          <label class="block text-sm text-slate-300 mb-1">Password</label>
-          <input type="password" id="password" required value="123456"
-            class="w-full px-4 py-2.5 rounded-lg bg-slate-900 border border-slate-600 focus:border-emerald-500 outline-none">
-        </div>
-        <div id="loginError" class="hidden text-xs text-rose-400 bg-rose-950/60 border border-rose-800 rounded-lg px-3 py-2"></div>
-        <button id="loginBtn" type="submit" class="w-full py-2.5 bg-emerald-500 hover:bg-emerald-600 disabled:opacity-60 text-slate-950 font-semibold rounded-lg transition">
-          Masuk ke Dashboard
-        </button>
-      </form>
-
-      <div class="mt-6 pt-4 border-t border-slate-700 text-xs text-slate-400 space-y-1">
-        <p class="font-semibold text-slate-300">Klik cepat akun demonstrasi (Pass: 123456):</p>
-        <div class="flex gap-2 pt-1">
-          <button type="button" onclick="fillLogin('perkebunan')" class="px-2.5 py-1 bg-slate-700 hover:bg-slate-600 rounded">Perkebunan A</button>
-          <button type="button" onclick="fillLogin('gudang')" class="px-2.5 py-1 bg-slate-700 hover:bg-slate-600 rounded">Gudang B</button>
-          <button type="button" onclick="fillLogin('supermarket')" class="px-2.5 py-1 bg-slate-700 hover:bg-slate-600 rounded">Supermarket C</button>
-        </div>
-      </div>
+      <button type="button" onclick="toggleTheme()" aria-label="Toggle theme"
+        class="flex h-9 w-9 items-center justify-center rounded-lg border bg-[var(--background)] text-[var(--muted-foreground)] transition-colors hover:border-primary/40 hover:text-primary">
+        <svg class="hidden h-4 w-4 dark:block" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2"/><path d="M12 20v2"/><path d="m4.93 4.93 1.41 1.41"/><path d="m17.66 17.66 1.41 1.41"/><path d="M2 12h2"/><path d="M20 12h2"/><path d="m6.34 17.66-1.41 1.41"/><path d="m19.07 4.93-1.41 1.41"/></svg>
+        <svg class="h-4 w-4 dark:hidden" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/></svg>
+      </button>
     </div>
+  </header>
 
-    <!-- Public Hash Verifier -->
-    <div class="bg-slate-800 p-8 rounded-2xl border border-slate-700 shadow-xl flex flex-col justify-between">
-      <div>
-        <h2 class="text-lg font-bold text-amber-400 mb-2">Verifikasi Hash Blockchain</h2>
-        <p class="text-sm text-slate-400 mb-4">Cek keaslian riwayat transaksi pengiriman buah secara independen menggunakan Transaction Hash.</p>
-        <input type="text" id="verifyHashInput" placeholder="Masukkan 0x..."
-          value="0x7a9d8532c1b4e8f9a0d2c3b4a5e6f7890123456789abcdef0123456789abcdef"
-          class="w-full px-4 py-2.5 rounded-lg bg-slate-900 border border-slate-600 text-xs font-mono mb-3">
-        <button id="verifyBtn" type="button" onclick="verifyTx()" class="w-full py-2 bg-amber-500 hover:bg-amber-600 disabled:opacity-60 text-slate-950 font-semibold rounded-lg transition">
-          Verifikasi ke Ledger
-        </button>
-        <div id="verifyResult" class="mt-4 text-xs bg-slate-900 p-3 rounded-lg border border-slate-700 hidden"></div>
-      </div>
-      <div class="text-xs text-slate-500 mt-4">
-        Objek Demo: Buah-buahan Campuran (Pisang, Mangga, Jeruk, Apel - 300 kg)
-      </div>
+  <!-- Main Auth & Verifier Layout -->
+  <main class="flex flex-1 items-center justify-center p-4 sm:p-6">
+    <div class="grid w-full max-w-5xl gap-6 lg:grid-cols-2 animate-fade-in-up">
+      <!-- Login Card -->
+      <section class="dropx-dropdown p-6 sm:p-8 flex flex-col justify-between">
+        <div>
+          <div class="mb-6">
+            <span class="inline-flex items-center gap-1.5 rounded-full bg-primary/10 px-2.5 py-0.5 text-xs font-medium text-primary">
+              <span class="h-1.5 w-1.5 rounded-full bg-primary"></span>
+              Portal Organisasi
+            </span>
+            <h1 class="mt-3 text-2xl font-bold tracking-tight">ChainTrack Agro</h1>
+            <p class="mt-1 text-sm text-[var(--muted-foreground)]">Hyperledger Besu Supply Chain</p>
+          </div>
+
+          <form id="loginForm" class="space-y-4">
+            <div class="space-y-1.5">
+              <label for="username" class="block text-sm font-medium">Username Organisasi</label>
+              <input type="text" id="username" required placeholder="perkebunan / gudang / supermarket"
+                class="dropx-input h-10 px-3 py-2">
+            </div>
+
+            <div class="space-y-1.5">
+              <label for="password" class="block text-sm font-medium">Password</label>
+              <input type="password" id="password" required value="123456"
+                class="dropx-input h-10 px-3 py-2">
+            </div>
+
+            <div id="loginError" class="hidden rounded-lg border border-red-500/30 bg-red-500/10 px-3 py-2 text-xs font-medium text-red-600 dark:text-red-400"></div>
+
+            <button id="loginBtn" type="submit"
+              class="flex h-10 w-full items-center justify-center gap-2 rounded-lg bg-primary px-4 text-sm font-medium text-white shadow-sm transition-colors hover:bg-primary-600 disabled:opacity-60">
+              Masuk ke Dashboard
+            </button>
+          </form>
+        </div>
+
+        <div class="mt-6 border-t pt-4">
+          <p class="text-xs font-semibold text-[var(--muted-foreground)]">Klik cepat akun demonstrasi (Pass: 123456):</p>
+          <div class="mt-2.5 flex flex-wrap gap-2">
+            <button type="button" onclick="fillLogin('perkebunan')"
+              class="rounded-lg border bg-[var(--muted)] px-3 py-1.5 text-xs font-medium transition-colors hover:border-primary/40 hover:bg-primary/10 hover:text-primary">
+              Perkebunan A
+            </button>
+            <button type="button" onclick="fillLogin('gudang')"
+              class="rounded-lg border bg-[var(--muted)] px-3 py-1.5 text-xs font-medium transition-colors hover:border-primary/40 hover:bg-primary/10 hover:text-primary">
+              Gudang B
+            </button>
+            <button type="button" onclick="fillLogin('supermarket')"
+              class="rounded-lg border bg-[var(--muted)] px-3 py-1.5 text-xs font-medium transition-colors hover:border-primary/40 hover:bg-primary/10 hover:text-primary">
+              Supermarket C
+            </button>
+          </div>
+        </div>
+      </section>
+
+      <!-- Public Hash Verifier Card -->
+      <section class="dropx-dropdown overflow-hidden flex flex-col justify-between">
+        <div>
+          <div class="gradient-primary relative overflow-hidden p-6 text-white">
+            <div class="absolute -right-4 -top-4 h-24 w-24 rounded-full bg-white/10"></div>
+            <div class="absolute -bottom-6 -right-6 h-28 w-28 rounded-full bg-white/5"></div>
+            <div class="relative flex items-start justify-between gap-3">
+              <div>
+                <span class="inline-flex items-center rounded-full bg-white/15 px-2.5 py-0.5 text-[11px] font-semibold">
+                  Public Ledger Audit
+                </span>
+                <h2 class="mt-2 text-xl font-bold">Verifikasi Hash Blockchain</h2>
+                <p class="mt-1 text-xs text-white/80 leading-relaxed">
+                  Cek keaslian riwayat transaksi pengiriman buah secara independen menggunakan Transaction Hash.
+                </p>
+              </div>
+              <div class="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-white/15">
+                <svg class="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10"/><path d="m9 12 2 2 4-4"/></svg>
+              </div>
+            </div>
+          </div>
+
+          <div class="p-6 sm:p-8 space-y-4">
+            <div class="space-y-1.5">
+              <label for="verifyHashInput" class="block text-sm font-medium">Transaction Hash</label>
+              <input type="text" id="verifyHashInput" placeholder="Masukkan 0x..."
+                value="0x7a9d8532c1b4e8f9a0d2c3b4a5e6f7890123456789abcdef0123456789abcdef"
+                class="dropx-input h-10 px-3 py-2 font-mono text-xs">
+            </div>
+
+            <button id="verifyBtn" type="button" onclick="verifyTx()"
+              class="flex h-10 w-full items-center justify-center gap-2 rounded-lg bg-emerald-600 px-4 text-sm font-medium text-white shadow-sm transition-colors hover:bg-emerald-700 disabled:opacity-60">
+              Verifikasi ke Ledger
+            </button>
+
+            <div id="verifyResult" class="hidden rounded-xl border bg-[var(--muted)] p-4 text-xs leading-relaxed"></div>
+          </div>
+        </div>
+
+        <div class="border-t bg-[var(--muted)]/50 px-6 py-4 text-xs text-[var(--muted-foreground)] sm:px-8">
+          Objek Demo: Buah-buahan Campuran (Pisang, Mangga, Jeruk, Apel - 300 kg)
+        </div>
+      </section>
     </div>
-  </div>
+  </main>
+
+  <footer class="py-4 text-center text-xs text-[var(--muted-foreground)]">
+    &copy; 2026 ChainTrack Agro &bull; Blockchain Agricultural Supply Chain
+  </footer>
 
   <script>
+    function toggleTheme() {
+      const isDark = document.documentElement.classList.toggle('dark');
+      localStorage.setItem('ct_theme', isDark ? 'dark' : 'light');
+    }
+
     function escapeHtml(value) {
       return String(value ?? '')
         .replace(/&/g, '&amp;')
@@ -123,7 +219,7 @@
 
       box.classList.remove('hidden');
       if (!hash) {
-        box.innerHTML = '<span class="text-rose-400 font-bold">INPUT KOSONG:</span> Masukkan hash transaksi terlebih dahulu.';
+        box.innerHTML = '<span class="font-bold text-red-500">INPUT KOSONG:</span> Masukkan hash transaksi terlebih dahulu.';
         return;
       }
 
@@ -134,16 +230,18 @@
         const res = await fetch(`/api/verify/${encodeURIComponent(hash)}`);
         const data = await res.json();
         if (data.valid) {
-          box.innerHTML = `<span class="text-emerald-400 font-bold">VALID & TERVERIFIKASI</span><br>
-            Batch: <b>${escapeHtml(data.record.tracking_number)}</b> (${escapeHtml(data.record.total_weight_kg)} kg)<br>
-            Aksi: ${escapeHtml(data.record.action)} | Block: #${escapeHtml(data.record.block_number)}<br>
-            Status Ledger: ${escapeHtml(data.record.status)}<br>
-            Status Batch: ${escapeHtml(data.record.current_batch_status)}`;
+          box.innerHTML = `<span class="inline-flex items-center gap-1 rounded-full bg-emerald-500/15 px-2 py-0.5 font-bold text-emerald-600 dark:text-emerald-400">VALID &amp; TERVERIFIKASI</span>
+            <div class="mt-2 space-y-1">
+              <div>Batch: <b>${escapeHtml(data.record.tracking_number)}</b> (${escapeHtml(data.record.total_weight_kg)} kg)</div>
+              <div>Aksi: ${escapeHtml(data.record.action)} | Block: #${escapeHtml(data.record.block_number)}</div>
+              <div>Status Ledger: ${escapeHtml(data.record.status)}</div>
+              <div>Status Batch: <b>${escapeHtml(data.record.current_batch_status)}</b></div>
+            </div>`;
         } else {
-          box.innerHTML = `<span class="text-rose-400 font-bold">TIDAK DITEMUKAN:</span> ${escapeHtml(data.message || 'Hash tidak valid')}`;
+          box.innerHTML = `<span class="font-bold text-red-500">TIDAK DITEMUKAN:</span> ${escapeHtml(data.message || 'Hash tidak valid')}`;
         }
       } catch (err) {
-        box.innerHTML = '<span class="text-rose-400 font-bold">ERROR:</span> Gagal menghubungi server verifikasi.';
+        box.innerHTML = '<span class="font-bold text-red-500">ERROR:</span> Gagal menghubungi server verifikasi.';
       } finally {
         btn.disabled = false;
         btn.textContent = 'Verifikasi ke Ledger';

@@ -30,6 +30,10 @@
       "destination": "/frontend/app.js"
     },
     {
+      "source": "/styles.css",
+      "destination": "/frontend/styles.css"
+    },
+    {
       "source": "/frontend/(.*)",
       "destination": "/frontend/$1"
     },
