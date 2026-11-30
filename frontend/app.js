@@ -182,6 +182,23 @@ function updateNavActiveState(view) {
   });
 }
 
+let suppressScrollSpyUntil = 0;
+
+function flashSectionHighlight(el) {
+  if (!el) return;
+  el.classList.add('ring-2', 'ring-primary/50', 'rounded-xl', 'ring-offset-4', 'ring-offset-[var(--background)]', 'transition-shadow');
+  setTimeout(() => {
+    el.classList.remove('ring-2', 'ring-primary/50', 'ring-offset-4', 'ring-offset-[var(--background)]');
+  }, 1100);
+}
+
+function scrollMainToTarget(targetEl) {
+  const scrollArea = document.getElementById('mainScrollArea');
+  if (!scrollArea) return;
+  const top = targetEl ? Math.max(0, targetEl.offsetTop - 16) : 0;
+  scrollArea.scrollTo({ top, behavior: 'smooth' });
+}
+
 function setDashboardView(view) {
   currentView = view;
   setMobileSidebar(false);
@@ -197,33 +214,7 @@ function setDashboardView(view) {
 
   const isPlantation = user?.role === 'plantation';
 
-  if (view === 'overview') {
-    statsEl?.classList.remove('hidden');
-    if (createEl) createEl.classList.toggle('hidden', !isPlantation);
-    batchesEl?.classList.remove('hidden');
-    verifyEl?.classList.add('hidden');
-    if (crumbEl) crumbEl.textContent = 'Dashboard';
-    if (titleEl) titleEl.textContent = 'Monitoring Distribusi Buah & Ledger';
-    if (subtitleEl) subtitleEl.textContent = 'Pantau batch pengiriman hasil panen dari Perkebunan hingga Supermarket secara transparan.';
-  } else if (view === 'create') {
-    statsEl?.classList.add('hidden');
-    if (createEl) createEl.classList.toggle('hidden', !isPlantation);
-    batchesEl?.classList.remove('hidden');
-    verifyEl?.classList.add('hidden');
-    if (crumbEl) crumbEl.textContent = 'Buat Batch Baru';
-    if (titleEl) titleEl.textContent = 'Buat Batch Pengiriman Baru';
-    if (subtitleEl) subtitleEl.textContent = 'Catat hasil panen buah baru dan hasilkan bukti transaksi ke ledger blockchain.';
-    setTimeout(() => document.getElementById('newTrackingNumber')?.focus(), 50);
-  } else if (view === 'batches') {
-    statsEl?.classList.add('hidden');
-    createEl?.classList.add('hidden');
-    batchesEl?.classList.remove('hidden');
-    verifyEl?.classList.add('hidden');
-    if (crumbEl) crumbEl.textContent = 'Daftar Batch Aktif';
-    if (titleEl) titleEl.textContent = 'Daftar Batch Pengiriman Aktif';
-    if (subtitleEl) subtitleEl.textContent = 'Kelola verifikasi, mutasi pengiriman, cold chain IoT, dokumen, dan QR code.';
-    applyFiltersAndRender();
-  } else if (view === 'verify') {
+  if (view === 'verify') {
     statsEl?.classList.add('hidden');
     createEl?.classList.add('hidden');
     batchesEl?.classList.add('hidden');
@@ -232,11 +223,52 @@ function setDashboardView(view) {
     if (titleEl) titleEl.textContent = 'Verifikasi Hash Blockchain';
     if (subtitleEl) subtitleEl.textContent = 'Audit keaslian catatan transaksi ledger & deteksi manipulasi database.';
     renderVerifyQuickList();
-    setTimeout(() => document.getElementById('dashVerifyHashInput')?.focus(), 50);
+    scrollMainToTarget(null);
+    setTimeout(() => document.getElementById('dashVerifyHashInput')?.focus({ preventScroll: true }), 50);
+    return;
   }
 
-  document.getElementById('mainScrollArea')?.scrollTo({ top: 0, behavior: 'smooth' });
+  // Untuk overview, create, dan batches: tampilkan ketiga bagian agar bisa di-scroll bersama
+  statsEl?.classList.remove('hidden');
+  if (createEl) createEl.classList.toggle('hidden', !isPlantation);
+  batchesEl?.classList.remove('hidden');
+  verifyEl?.classList.add('hidden');
+
+  if (crumbEl) crumbEl.textContent = 'Dashboard';
+  if (titleEl) titleEl.textContent = 'Monitoring Distribusi Buah & Ledger';
+  if (subtitleEl) subtitleEl.textContent = 'Pantau batch pengiriman hasil panen dari Perkebunan hingga Supermarket secara transparan.';
+
+  suppressScrollSpyUntil = Date.now() + 700;
+
+  if (view === 'overview') {
+    scrollMainToTarget(null);
+  } else if (view === 'create') {
+    scrollMainToTarget(isPlantation ? createEl : batchesEl);
+    flashSectionHighlight(isPlantation ? createEl : batchesEl);
+    setTimeout(() => document.getElementById('newTrackingNumber')?.focus({ preventScroll: true }), 250);
+  } else if (view === 'batches') {
+    applyFiltersAndRender();
+    scrollMainToTarget(batchesEl);
+    flashSectionHighlight(batchesEl);
+  }
 }
+
+document.getElementById('mainScrollArea')?.addEventListener('scroll', () => {
+  if (currentView === 'verify' || Date.now() < suppressScrollSpyUntil) return;
+  const scrollArea = document.getElementById('mainScrollArea');
+  const createEl = document.getElementById('plantationCreatePanel');
+  const batchesEl = document.getElementById('batchesSection');
+  if (!scrollArea || !batchesEl) return;
+
+  const pos = scrollArea.scrollTop + 120;
+  if (pos >= batchesEl.offsetTop) {
+    updateNavActiveState('batches');
+  } else if (createEl && !createEl.classList.contains('hidden') && pos >= createEl.offsetTop) {
+    updateNavActiveState('create');
+  } else {
+    updateNavActiveState('overview');
+  }
+});
 
 function setStatusFilter(filter) {
   currentStatusFilter = filter;
