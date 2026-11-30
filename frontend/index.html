@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>ChainTrack Agro — Login & Verifikasi</title>
+  <title>ChainTrack Agro — Login, Register & Verifikasi</title>
   <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 40'%3E%3Crect width='40' height='40' rx='10' fill='%236366f1'/%3E%3Ctext x='50%25' y='55%25' dominant-baseline='middle' text-anchor='middle' font-family='sans-serif' font-weight='bold' font-size='18' fill='%23ffffff'%3ECT%3C/text%3E%3C/svg%3E">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -52,56 +52,155 @@
 
   <!-- Main Auth & Verifier Layout -->
   <main class="flex flex-1 items-center justify-center p-4 sm:p-6">
-    <div class="grid w-full max-w-5xl gap-6 lg:grid-cols-2 animate-fade-in-up">
-      <!-- Login Card -->
+    <div class="grid w-full max-w-5xl gap-6 lg:grid-cols-2 animate-fade-in-up items-start">
+      <!-- Auth Card (Login & Register) -->
       <section class="dropx-dropdown p-6 sm:p-8 flex flex-col justify-between">
         <div>
-          <div class="mb-6">
-            <span class="inline-flex items-center gap-1.5 rounded-full bg-primary/10 px-2.5 py-0.5 text-xs font-medium text-primary">
-              <span class="h-1.5 w-1.5 rounded-full bg-primary"></span>
-              Portal Organisasi
-            </span>
-            <h1 class="mt-3 text-2xl font-bold tracking-tight">ChainTrack Agro</h1>
-            <p class="mt-1 text-sm text-[var(--muted-foreground)]">Hyperledger Besu Supply Chain</p>
+          <!-- Active Session Banner (if already logged in) -->
+          <div id="activeSessionBanner" class="hidden mb-5 rounded-xl border border-emerald-500/30 bg-emerald-500/10 p-3 flex items-center justify-between gap-3">
+            <div class="min-w-0">
+              <p class="text-xs font-semibold text-emerald-700 dark:text-emerald-400">Sesi Aktif Terdeteksi</p>
+              <p id="activeSessionLabel" class="truncate text-xs text-[var(--muted-foreground)]"></p>
+            </div>
+            <a href="/dashboard.html" class="shrink-0 rounded-lg bg-emerald-600 px-3 py-1.5 text-xs font-medium text-white hover:bg-emerald-700 transition-colors">
+              Buka Dashboard
+            </a>
           </div>
 
-          <form id="loginForm" class="space-y-4">
-            <div class="space-y-1.5">
-              <label for="username" class="block text-sm font-medium">Username Organisasi</label>
-              <input type="text" id="username" required placeholder="perkebunan / gudang / supermarket"
-                class="dropx-input h-10 px-3 py-2">
+          <!-- Header + DropX Segmented Tab Switcher -->
+          <div class="mb-5">
+            <div class="flex items-center justify-between gap-3">
+              <span class="inline-flex items-center gap-1.5 rounded-full bg-primary/10 px-2.5 py-0.5 text-xs font-medium text-primary">
+                <span class="h-1.5 w-1.5 rounded-full bg-primary"></span>
+                Portal Organisasi
+              </span>
+              <div class="inline-flex rounded-lg border bg-[var(--muted)] p-0.5 text-xs font-medium" role="tablist">
+                <button type="button" id="tabLoginBtn" onclick="switchAuthTab('login')" role="tab" aria-selected="true"
+                  class="rounded-md bg-[var(--card)] px-3 py-1 shadow-sm text-[var(--foreground)] transition-all">
+                  Masuk
+                </button>
+                <button type="button" id="tabRegisterBtn" onclick="switchAuthTab('register')" role="tab" aria-selected="false"
+                  class="rounded-md px-3 py-1 text-[var(--muted-foreground)] transition-all hover:text-[var(--foreground)]">
+                  Daftar Akun
+                </button>
+              </div>
             </div>
+            <h1 id="authHeading" class="mt-3 text-2xl font-bold tracking-tight">ChainTrack Agro</h1>
+            <p id="authSubheading" class="mt-1 text-sm text-[var(--muted-foreground)]">Hyperledger Besu Supply Chain</p>
+          </div>
 
-            <div class="space-y-1.5">
-              <label for="password" class="block text-sm font-medium">Password</label>
-              <input type="password" id="password" required value="123456"
-                class="dropx-input h-10 px-3 py-2">
+          <!-- LOGIN PANEL -->
+          <div id="loginPanel">
+            <form id="loginForm" class="space-y-4">
+              <div class="space-y-1.5">
+                <label for="username" class="block text-sm font-medium">Username Organisasi</label>
+                <input type="text" id="username" required placeholder="perkebunan / gudang / supermarket"
+                  class="dropx-input h-10 px-3 py-2">
+              </div>
+
+              <div class="space-y-1.5">
+                <label for="password" class="block text-sm font-medium">Password</label>
+                <input type="password" id="password" required value="123456"
+                  class="dropx-input h-10 px-3 py-2">
+              </div>
+
+              <div id="loginError" class="hidden rounded-lg border border-red-500/30 bg-red-500/10 px-3 py-2 text-xs font-medium text-red-600 dark:text-red-400"></div>
+
+              <button id="loginBtn" type="submit"
+                class="flex h-10 w-full items-center justify-center gap-2 rounded-lg bg-primary px-4 text-sm font-medium text-white shadow-sm transition-colors hover:bg-primary-600 disabled:opacity-60">
+                Masuk ke Dashboard
+              </button>
+            </form>
+
+            <p class="mt-4 text-center text-xs text-[var(--muted-foreground)]">
+              Belum punya akun organisasi?
+              <button type="button" onclick="switchAuthTab('register')" class="font-semibold text-primary hover:underline">
+                Daftar Sekarang
+              </button>
+            </p>
+
+            <div class="mt-5 border-t pt-4">
+              <p class="text-xs font-semibold text-[var(--muted-foreground)]">Klik cepat akun demonstrasi (Pass: 123456):</p>
+              <div class="mt-2.5 flex flex-wrap gap-2">
+                <button type="button" onclick="fillLogin('perkebunan')"
+                  class="rounded-lg border bg-[var(--muted)] px-3 py-1.5 text-xs font-medium transition-colors hover:border-primary/40 hover:bg-primary/10 hover:text-primary">
+                  Perkebunan A
+                </button>
+                <button type="button" onclick="fillLogin('gudang')"
+                  class="rounded-lg border bg-[var(--muted)] px-3 py-1.5 text-xs font-medium transition-colors hover:border-primary/40 hover:bg-primary/10 hover:text-primary">
+                  Gudang B
+                </button>
+                <button type="button" onclick="fillLogin('supermarket')"
+                  class="rounded-lg border bg-[var(--muted)] px-3 py-1.5 text-xs font-medium transition-colors hover:border-primary/40 hover:bg-primary/10 hover:text-primary">
+                  Supermarket C
+                </button>
+              </div>
             </div>
+          </div>
 
-            <div id="loginError" class="hidden rounded-lg border border-red-500/30 bg-red-500/10 px-3 py-2 text-xs font-medium text-red-600 dark:text-red-400"></div>
+          <!-- REGISTER PANEL -->
+          <div id="registerPanel" class="hidden">
+            <form id="registerForm" class="space-y-3.5">
+              <div class="space-y-1.5">
+                <label for="regOrgName" class="block text-sm font-medium">Nama Organisasi</label>
+                <input type="text" id="regOrgName" required minlength="2" maxlength="100" placeholder="Contoh: Perkebunan Nusantara"
+                  class="dropx-input h-10 px-3 py-2">
+              </div>
 
-            <button id="loginBtn" type="submit"
-              class="flex h-10 w-full items-center justify-center gap-2 rounded-lg bg-primary px-4 text-sm font-medium text-white shadow-sm transition-colors hover:bg-primary-600 disabled:opacity-60">
-              Masuk ke Dashboard
-            </button>
-          </form>
-        </div>
+              <div class="grid gap-3 sm:grid-cols-2">
+                <div class="space-y-1.5">
+                  <label for="regRole" class="block text-sm font-medium">Peran Supply Chain</label>
+                  <select id="regRole" required class="dropx-input h-10 px-3 py-2">
+                    <option value="plantation">Perkebunan (Plantation)</option>
+                    <option value="warehouse">Gudang (Warehouse)</option>
+                    <option value="supermarket">Supermarket</option>
+                  </select>
+                </div>
 
-        <div class="mt-6 border-t pt-4">
-          <p class="text-xs font-semibold text-[var(--muted-foreground)]">Klik cepat akun demonstrasi (Pass: 123456):</p>
-          <div class="mt-2.5 flex flex-wrap gap-2">
-            <button type="button" onclick="fillLogin('perkebunan')"
-              class="rounded-lg border bg-[var(--muted)] px-3 py-1.5 text-xs font-medium transition-colors hover:border-primary/40 hover:bg-primary/10 hover:text-primary">
-              Perkebunan A
-            </button>
-            <button type="button" onclick="fillLogin('gudang')"
-              class="rounded-lg border bg-[var(--muted)] px-3 py-1.5 text-xs font-medium transition-colors hover:border-primary/40 hover:bg-primary/10 hover:text-primary">
-              Gudang B
-            </button>
-            <button type="button" onclick="fillLogin('supermarket')"
-              class="rounded-lg border bg-[var(--muted)] px-3 py-1.5 text-xs font-medium transition-colors hover:border-primary/40 hover:bg-primary/10 hover:text-primary">
-              Supermarket C
-            </button>
+                <div class="space-y-1.5">
+                  <label for="regUsername" class="block text-sm font-medium">Username</label>
+                  <input type="text" id="regUsername" required minlength="3" maxlength="50" pattern="[a-zA-Z0-9_.\-]+" placeholder="min. 3 karakter"
+                    class="dropx-input h-10 px-3 py-2">
+                </div>
+              </div>
+
+              <div class="grid gap-3 sm:grid-cols-2">
+                <div class="space-y-1.5">
+                  <label for="regPassword" class="block text-sm font-medium">Password</label>
+                  <input type="password" id="regPassword" required minlength="6" placeholder="min. 6 karakter"
+                    class="dropx-input h-10 px-3 py-2">
+                </div>
+
+                <div class="space-y-1.5">
+                  <label for="regConfirmPassword" class="block text-sm font-medium">Konfirmasi Password</label>
+                  <input type="password" id="regConfirmPassword" required minlength="6" placeholder="Ulangi password"
+                    class="dropx-input h-10 px-3 py-2">
+                </div>
+              </div>
+
+              <div class="space-y-1.5">
+                <label for="regWalletAddress" class="block text-sm font-medium">
+                  Wallet Address Besu <span class="text-xs font-normal text-[var(--muted-foreground)]">(Opsional)</span>
+                </label>
+                <input type="text" id="regWalletAddress" placeholder="0x... (kosongkan untuk generate otomatis)"
+                  class="dropx-input h-10 px-3 py-2 font-mono text-xs">
+              </div>
+
+              <div id="registerError" class="hidden rounded-lg border border-red-500/30 bg-red-500/10 px-3 py-2 text-xs font-medium text-red-600 dark:text-red-400"></div>
+              <div id="registerSuccess" class="hidden rounded-lg border border-emerald-500/30 bg-emerald-500/10 px-3 py-2 text-xs font-medium text-emerald-600 dark:text-emerald-400"></div>
+
+              <button id="registerBtn" type="submit"
+                class="flex h-10 w-full items-center justify-center gap-2 rounded-lg bg-primary px-4 text-sm font-medium text-white shadow-sm transition-colors hover:bg-primary-600 disabled:opacity-60">
+                Daftar &amp; Masuk Dashboard
+              </button>
+            </form>
+
+            <p class="mt-4 text-center text-xs text-[var(--muted-foreground)]">
+              Sudah memiliki akun?
+              <button type="button" onclick="switchAuthTab('login')" class="font-semibold text-primary hover:underline">
+                Masuk di sini
+              </button>
+            </p>
           </div>
         </div>
       </section>
@@ -171,7 +270,57 @@
         .replace(/'/g, '&#39;');
     }
 
+    function switchAuthTab(mode) {
+      const isRegister = mode === 'register';
+      const loginPanel = document.getElementById('loginPanel');
+      const registerPanel = document.getElementById('registerPanel');
+      const tabLoginBtn = document.getElementById('tabLoginBtn');
+      const tabRegisterBtn = document.getElementById('tabRegisterBtn');
+      const heading = document.getElementById('authHeading');
+      const subheading = document.getElementById('authSubheading');
+
+      loginPanel.classList.toggle('hidden', isRegister);
+      registerPanel.classList.toggle('hidden', !isRegister);
+
+      tabLoginBtn.setAttribute('aria-selected', String(!isRegister));
+      tabRegisterBtn.setAttribute('aria-selected', String(isRegister));
+
+      const activeClasses = ['bg-[var(--card)]', 'shadow-sm', 'text-[var(--foreground)]'];
+      const inactiveClasses = ['text-[var(--muted-foreground)]'];
+
+      if (isRegister) {
+        tabRegisterBtn.classList.add(...activeClasses);
+        tabRegisterBtn.classList.remove(...inactiveClasses);
+        tabLoginBtn.classList.remove(...activeClasses);
+        tabLoginBtn.classList.add(...inactiveClasses);
+        heading.textContent = 'Buat Akun Organisasi';
+        subheading.textContent = 'Daftarkan node baru pada jaringan supply chain ChainTrack Agro';
+      } else {
+        tabLoginBtn.classList.add(...activeClasses);
+        tabLoginBtn.classList.remove(...inactiveClasses);
+        tabRegisterBtn.classList.remove(...activeClasses);
+        tabRegisterBtn.classList.add(...inactiveClasses);
+        heading.textContent = 'ChainTrack Agro';
+        subheading.textContent = 'Hyperledger Besu Supply Chain';
+      }
+    }
+
+    // Cek sesi aktif dan hash URL (#register)
+    (function initAuthView() {
+      const existingToken = localStorage.getItem('ct_token');
+      const existingUser = JSON.parse(localStorage.getItem('ct_user') || 'null');
+      if (existingToken && existingUser) {
+        document.getElementById('activeSessionBanner').classList.remove('hidden');
+        document.getElementById('activeSessionLabel').textContent =
+          `${existingUser.org_name} (${existingUser.username})`;
+      }
+      if (window.location.hash === '#register') {
+        switchAuthTab('register');
+      }
+    })();
+
     function fillLogin(role) {
+      switchAuthTab('login');
       document.getElementById('username').value = role;
       document.getElementById('password').value = '123456';
       document.getElementById('loginError').classList.add('hidden');
@@ -209,6 +358,58 @@
       } finally {
         loginBtn.disabled = false;
         loginBtn.textContent = 'Masuk ke Dashboard';
+      }
+    });
+
+    document.getElementById('registerForm').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const org_name = document.getElementById('regOrgName').value.trim();
+      const role = document.getElementById('regRole').value;
+      const username = document.getElementById('regUsername').value.trim();
+      const password = document.getElementById('regPassword').value;
+      const confirmPassword = document.getElementById('regConfirmPassword').value;
+      const wallet_address = document.getElementById('regWalletAddress').value.trim();
+      const regBtn = document.getElementById('registerBtn');
+      const errBox = document.getElementById('registerError');
+      const okBox = document.getElementById('registerSuccess');
+
+      errBox.classList.add('hidden');
+      okBox.classList.add('hidden');
+
+      if (password !== confirmPassword) {
+        errBox.textContent = 'Konfirmasi password tidak cocok.';
+        errBox.classList.remove('hidden');
+        return;
+      }
+
+      regBtn.disabled = true;
+      regBtn.textContent = 'Mendaftarkan Akun...';
+
+      try {
+        const res = await fetch('/api/register', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ username, password, confirmPassword, org_name, role, wallet_address })
+        });
+        const data = await res.json();
+        if (res.ok) {
+          localStorage.setItem('ct_token', data.token);
+          localStorage.setItem('ct_user', JSON.stringify(data.user));
+          okBox.textContent = 'Registrasi berhasil! Mengalihkan ke dashboard...';
+          okBox.classList.remove('hidden');
+          setTimeout(() => {
+            window.location.href = '/dashboard.html';
+          }, 500);
+        } else {
+          errBox.textContent = data.error || 'Gagal mendaftarkan akun';
+          errBox.classList.remove('hidden');
+        }
+      } catch (err) {
+        errBox.textContent = 'Gagal terhubung ke server. Periksa koneksi Anda.';
+        errBox.classList.remove('hidden');
+      } finally {
+        regBtn.disabled = false;
+        regBtn.textContent = 'Daftar & Masuk Dashboard';
       }
     });
 

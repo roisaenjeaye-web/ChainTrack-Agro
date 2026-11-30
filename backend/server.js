@@ -5,12 +5,14 @@ const path = require('path');
 const bcrypt = require('bcryptjs');
 const jwt = require('jsonwebtoken');
 const crypto = require('crypto');
+const { ethers } = require('ethers');
 const { pool, initDatabase } = require('./database/db');
 const { recordOnBlockchain } = require('./services/blockchainService');
 
 const app = express();
 const PORT = process.env.PORT || 3000;
 const JWT_SECRET = process.env.JWT_SECRET || 'chaintrack_agro_secret_2026';
+const ALLOWED_ROLES = new Set(['plantation', 'warehouse', 'supermarket']);
 
 app.disable('x-powered-by');
 app.use(cors());
@@ -64,6 +66,26 @@ app.get('/api/health', asyncHandler(async (req, res) => {
   });
 }));
 
+function buildAuthPayload(user) {
+  const payload = {
+    id: user.id,
+    username: user.username,
+    role: user.role,
+    org_name: user.org_name,
+    wallet: user.wallet_address
+  };
+  const token = jwt.sign(payload, JWT_SECRET, { expiresIn: '12h' });
+  return {
+    token,
+    user: {
+      username: user.username,
+      role: user.role,
+      org_name: user.org_name,
+      wallet: user.wallet_address
+    }
+  };
+}
+
 app.post('/api/login', asyncHandler(async (req, res) => {
   const username = typeof req.body?.username === 'string' ? req.body.username.trim() : '';
   const password = typeof req.body?.password === 'string' ? req.body.password : '';
@@ -78,16 +100,86 @@ app.post('/api/login', asyncHandler(async (req, res) => {
     return res.status(401).json({ error: 'Username atau password salah' });
   }
 
-  const token = jwt.sign(
-    { id: user.id, username: user.username, role: user.role, org_name: user.org_name, wallet: user.wallet_address },
-    JWT_SECRET,
-    { expiresIn: '12h' }
-  );
-  res.json({
-    token,
-    user: { username: user.username, role: user.role, org_name: user.org_name, wallet: user.wallet_address }
-  });
+  res.json(buildAuthPayload(user));
 }));
+
+app.post('/api/register', asyncHandler(async (req, res) => {
+  const username = typeof req.body?.username === 'string' ? req.body.username.trim() : '';
+  const password = typeof req.body?.password === 'string' ? req.body.password : '';
+  const confirmPassword = typeof req.body?.confirmPassword === 'string' ? req.body.confirmPassword : null;
+  const org_name = typeof req.body?.org_name === 'string' ? req.body.org_name.trim() : '';
+  const role = typeof req.body?.role === 'string' ? req.body.role.trim() : '';
+  const rawWallet = typeof req.body?.wallet_address === 'string' ? req.body.wallet_address.trim() : '';
+
+  if (!username || !password || !org_name || !role) {
+    return res.status(400).json({ error: 'Username, password, nama organisasi, dan peran wajib diisi' });
+  }
+
+  if (!/^[a-zA-Z0-9_.-]{3,50}$/.test(username)) {
+    return res.status(400).json({ error: 'Username harus 3–50 karakter (huruf, angka, _, ., -)' });
+  }
+
+  if (password.length < 6) {
+    return res.status(400).json({ error: 'Password minimal 6 karakter' });
+  }
+
+  if (confirmPassword !== null && password !== confirmPassword) {
+    return res.status(400).json({ error: 'Konfirmasi password tidak cocok' });
+  }
+
+  if (org_name.length < 2 || org_name.length > 100) {
+    return res.status(400).json({ error: 'Nama organisasi harus 2–100 karakter' });
+  }
+
+  if (!ALLOWED_ROLES.has(role)) {
+    return res.status(400).json({ error: 'Peran harus plantation, warehouse, atau supermarket' });
+  }
+
+  let walletAddress = rawWallet;
+  if (walletAddress) {
+    if (!ethers.isAddress(walletAddress)) {
+      return res.status(400).json({ error: 'Format alamat wallet Ethereum/Besu tidak valid (harus 0x... 42 karakter)' });
+    }
+    walletAddress = ethers.getAddress(walletAddress);
+  } else {
+    walletAddress = ethers.Wallet.createRandom().address;
+  }
+
+  const [existing] = await pool.query("SELECT id FROM users WHERE username = ?", [username]);
+  if (existing.length > 0) {
+    return res.status(409).json({ error: 'Username sudah terdaftar, silakan gunakan username lain' });
+  }
+
+  const passwordHash = bcrypt.hashSync(password, 10);
+  try {
+    const [result] = await pool.query(
+      "INSERT INTO users (username, password, role, org_name, wallet_address) VALUES (?, ?, ?, ?, ?)",
+      [username, passwordHash, role, org_name, walletAddress]
+    );
+
+    const createdUser = {
+      id: result.insertId,
+      username,
+      role,
+      org_name,
+      wallet_address: walletAddress
+    };
+
+    res.status(201).json({
+      message: 'Registrasi berhasil',
+      ...buildAuthPayload(createdUser)
+    });
+  } catch (err) {
+    if (err.code === 'ER_DUP_ENTRY') {
+      return res.status(409).json({ error: 'Username sudah terdaftar' });
+    }
+    throw err;
+  }
+}));
+
+app.get('/api/me', authMiddleware, (req, res) => {
+  res.json({ user: req.user });
+});
 
 app.get('/api/batches', authMiddleware, asyncHandler(async (req, res) => {
   const [batches] = await pool.query(`
@@ -172,10 +264,11 @@ app.post('/api/batches', authMiddleware, asyncHandler(async (req, res) => {
   try {
     await conn.beginTransaction();
 
+    const orgLocation = req.user.org_name || 'Perkebunan A';
     const [result] = await conn.query(
       `INSERT INTO product_batches (tracking_number, plantation_id, warehouse_id, supermarket_id, total_weight_kg, harvest_date, condition_note, storage_location, status, offchain_hash)
-       VALUES (?, 1, 1, 1, ?, ?, ?, 'Area Panen Perkebunan A', 'Created', ?)`,
-      [tracking_number, totalWeight, harvest_date, condition_note, offchainHash]
+       VALUES (?, 1, 1, 1, ?, ?, ?, ?, 'Created', ?)`,
+      [tracking_number, totalWeight, harvest_date, condition_note, `Area Panen ${orgLocation}`, offchainHash]
     );
     const batchId = result.insertId;
 
@@ -183,8 +276,8 @@ app.post('/api/batches', authMiddleware, asyncHandler(async (req, res) => {
     await conn.query("INSERT INTO batch_items (batch_id, fruit_name, quantity_kg, verified_kg) VALUES ?", [itemValues]);
 
     await conn.query(
-      "INSERT INTO tracking_histories (batch_id, status, location, notes, actor_role) VALUES (?, 'Created', 'Perkebunan A', ?, 'plantation')",
-      [batchId, `Batch dibuat (${validItems.length} jenis buah, total ${totalWeight} kg)`]
+      "INSERT INTO tracking_histories (batch_id, status, location, notes, actor_role) VALUES (?, 'Created', ?, ?, 'plantation')",
+      [batchId, orgLocation, `Batch dibuat (${validItems.length} jenis buah, total ${totalWeight} kg)`]
     );
 
     await conn.query(

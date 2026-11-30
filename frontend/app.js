@@ -354,13 +354,12 @@ document.getElementById('batchSearchInput')?.addEventListener('input', (e) => {
 
 function renderRoleActions(batch) {
   const weightLabel = `${Number(batch.total_weight_kg)} kg`;
-  const fruitCount = (batch.items || []).length;
 
   if (user.role === 'plantation') {
     if (batch.status === 'Created') {
       return `<div class="rounded-xl border border-primary/25 bg-primary/5 p-4 flex flex-wrap items-center justify-between gap-3">
         <span class="text-sm font-medium">Tahap 1: Catat proses panen &amp; pengemasan sebelum pengiriman.</span>
-        <button type="button" onclick="updateStatus(${batch.id}, 'HarvestedAndPacked', 'Perkebunan A', 'Panen selesai & dikemas dalam crate berventilasi', null, this)"
+        <button type="button" onclick="handleStageAction(${batch.id}, 'harvested', this)"
           class="h-9 px-4 bg-primary hover:bg-primary-600 disabled:opacity-60 text-white font-medium rounded-lg text-xs shadow-sm transition-colors">
           Catat Panen &amp; Pengemasan
         </button>
@@ -369,7 +368,7 @@ function renderRoleActions(batch) {
     if (batch.status === 'HarvestedAndPacked') {
       return `<div class="rounded-xl border border-amber-500/25 bg-amber-500/10 p-4 flex flex-wrap items-center justify-between gap-3">
         <span class="text-sm font-medium">Tahap 2: Kirim batch ke Gudang Distribusi B.</span>
-        <button type="button" onclick="updateStatus(${batch.id}, 'ShippedToWarehouse', 'Perjalanan ke Gudang B', 'Armada truk berpendingin berangkat menuju Gudang Distribusi B', null, this)"
+        <button type="button" onclick="handleStageAction(${batch.id}, 'ship_warehouse', this)"
           class="h-9 px-4 bg-amber-500 hover:bg-amber-600 disabled:opacity-60 text-white font-medium rounded-lg text-xs shadow-sm transition-colors">
           Kirim Batch ke Gudang
         </button>
@@ -380,8 +379,8 @@ function renderRoleActions(batch) {
   if (user.role === 'warehouse') {
     if (batch.status === 'ShippedToWarehouse') {
       return `<div class="rounded-xl border border-emerald-500/25 bg-emerald-500/10 p-4 flex flex-wrap items-center justify-between gap-3">
-        <span class="text-sm font-medium">Tahap 3: Terima batch &amp; verifikasi total berat ${escapeHtml(weightLabel)} di Gudang B.</span>
-        <button type="button" onclick="updateStatus(${batch.id}, 'ReceivedAtWarehouse', 'Gudang Distribusi B', 'Diterima di Gudang B. Kuantitas ${fruitCount} jenis buah (${escapeHtml(weightLabel)}) sesuai & kondisi segar', 'Cold Storage Zone B-04', this)"
+        <span class="text-sm font-medium">Tahap 3: Terima batch &amp; verifikasi total berat ${escapeHtml(weightLabel)} di ${escapeHtml(user.org_name)}.</span>
+        <button type="button" onclick="handleStageAction(${batch.id}, 'received_warehouse', this)"
           class="h-9 px-4 bg-emerald-600 hover:bg-emerald-700 disabled:opacity-60 text-white font-medium rounded-lg text-xs shadow-sm transition-colors">
           Terima &amp; Verifikasi Kuantitas
         </button>
@@ -390,7 +389,7 @@ function renderRoleActions(batch) {
     if (batch.status === 'ReceivedAtWarehouse') {
       return `<div class="rounded-xl border border-amber-500/25 bg-amber-500/10 p-4 flex flex-wrap items-center justify-between gap-3">
         <span class="text-sm font-medium">Tahap 4: Kirim batch dari Cold Storage Zone B-04 ke Supermarket C.</span>
-        <button type="button" onclick="updateStatus(${batch.id}, 'ShippedToSupermarket', 'Perjalanan ke Supermarket C', 'Dikirim dari Cold Storage Zone B-04 menuju Supermarket C', 'Dalam Pengiriman ke Supermarket', this)"
+        <button type="button" onclick="handleStageAction(${batch.id}, 'ship_supermarket', this)"
           class="h-9 px-4 bg-amber-500 hover:bg-amber-600 disabled:opacity-60 text-white font-medium rounded-lg text-xs shadow-sm transition-colors">
           Kirim ke Supermarket
         </button>
@@ -401,8 +400,8 @@ function renderRoleActions(batch) {
   if (user.role === 'supermarket') {
     if (batch.status === 'ShippedToSupermarket') {
       return `<div class="rounded-xl border border-emerald-500/25 bg-emerald-500/10 p-4 flex flex-wrap items-center justify-between gap-3">
-        <span class="text-sm font-medium">Tahap Final: Cocokkan jumlah (${escapeHtml(weightLabel)}) &amp; konfirmasi penerimaan di Supermarket C.</span>
-        <button type="button" onclick="updateStatus(${batch.id}, 'Completed', 'Supermarket C', 'Produk diterima & diverifikasi lengkap oleh Supermarket C. Siklus Selesai.', 'Display Buah Segar Supermarket C', this)"
+        <span class="text-sm font-medium">Tahap Final: Cocokkan jumlah (${escapeHtml(weightLabel)}) &amp; konfirmasi penerimaan di ${escapeHtml(user.org_name)}.</span>
+        <button type="button" onclick="handleStageAction(${batch.id}, 'completed', this)"
           class="h-9 px-4 bg-emerald-600 hover:bg-emerald-700 disabled:opacity-60 text-white font-medium rounded-lg text-xs shadow-sm transition-colors">
           Konfirmasi Penerimaan (Completed)
         </button>
@@ -411,6 +410,50 @@ function renderRoleActions(batch) {
   }
 
   return '';
+}
+
+function handleStageAction(batchId, stageKey, btn) {
+  const batch = allBatches.find((b) => b.id === batchId);
+  const weightLabel = batch ? `${Number(batch.total_weight_kg)} kg` : '';
+  const fruitCount = batch ? (batch.items || []).length : 0;
+  const orgName = user?.org_name || 'Organisasi';
+
+  const actions = {
+    harvested: [
+      'HarvestedAndPacked',
+      orgName,
+      'Panen selesai & dikemas dalam crate berventilasi',
+      null
+    ],
+    ship_warehouse: [
+      'ShippedToWarehouse',
+      'Perjalanan ke Gudang B',
+      'Armada truk berpendingin berangkat menuju Gudang Distribusi B',
+      null
+    ],
+    received_warehouse: [
+      'ReceivedAtWarehouse',
+      orgName,
+      `Diterima di ${orgName}. Kuantitas ${fruitCount} jenis buah (${weightLabel}) sesuai & kondisi segar`,
+      'Cold Storage Zone B-04'
+    ],
+    ship_supermarket: [
+      'ShippedToSupermarket',
+      'Perjalanan ke Supermarket C',
+      'Dikirim dari Cold Storage Zone B-04 menuju Supermarket C',
+      'Dalam Pengiriman ke Supermarket'
+    ],
+    completed: [
+      'Completed',
+      orgName,
+      `Produk diterima & diverifikasi lengkap oleh ${orgName}. Siklus Selesai.`,
+      `Display Buah Segar ${orgName}`
+    ]
+  };
+
+  const params = actions[stageKey];
+  if (!params) return;
+  return updateStatus(batchId, params[0], params[1], params[2], params[3], btn);
 }
 
 async function updateStatus(batchId, status, location, notes, storage_location = null, btn = null) {
