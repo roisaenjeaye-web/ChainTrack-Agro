@@ -4,6 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>ChainTrack Agro — Dashboard</title>
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 40'%3E%3Crect width='40' height='40' rx='8' fill='%2310b981'/%3E%3Ctext x='50%25' y='55%25' dominant-baseline='middle' text-anchor='middle' font-family='sans-serif' font-weight='bold' font-size='18' fill='%23020617'%3ECT%3C/text%3E%3C/svg%3E">
   <script src="https://cdn.tailwindcss.com"></script>
 </head>
 <body class="bg-slate-950 text-slate-100 min-h-screen">
@@ -16,13 +17,19 @@
         <p id="orgBadge" class="text-xs text-emerald-400 font-medium"></p>
       </div>
     </div>
-    <div class="flex items-center gap-4">
+    <div class="flex items-center gap-3">
       <span id="walletBadge" class="hidden md:inline text-xs font-mono bg-slate-800 px-3 py-1.5 rounded-full text-slate-300 border border-slate-700"></span>
-      <button onclick="logout()" class="px-4 py-1.5 bg-rose-600 hover:bg-rose-700 rounded-lg text-sm font-medium">Keluar</button>
+      <button type="button" onclick="loadBatches()" class="px-3 py-1.5 bg-slate-800 hover:bg-slate-700 border border-slate-700 rounded-lg text-xs font-medium text-slate-200 transition">
+        Muat Ulang
+      </button>
+      <button type="button" onclick="logout()" class="px-4 py-1.5 bg-rose-600 hover:bg-rose-700 rounded-lg text-sm font-medium transition">Keluar</button>
     </div>
   </nav>
 
   <main class="max-w-7xl mx-auto p-6 space-y-6">
+    <!-- Notifikasi Status -->
+    <div id="statusToast" class="hidden rounded-xl px-4 py-3 text-sm font-medium border"></div>
+
     <!-- Panel Aksi Khusus Role Perkebunan -->
     <section id="plantationCreatePanel" class="hidden bg-slate-900 border border-slate-800 rounded-xl p-6">
       <h2 class="text-lg font-bold text-emerald-400 mb-4">+ Buat Batch Pengiriman Baru (Buah Campuran)</h2>
@@ -43,24 +50,24 @@
         <div class="md:col-span-3 grid grid-cols-2 md:grid-cols-4 gap-3 bg-slate-950 p-4 rounded-lg border border-slate-800">
           <div>
             <label class="text-xs text-slate-400">Pisang (kg)</label>
-            <input type="number" id="qtyPisang" value="100" class="w-full mt-1 px-2.5 py-1.5 rounded bg-slate-800 border border-slate-700 text-sm">
+            <input type="number" min="0" step="any" id="qtyPisang" value="100" class="w-full mt-1 px-2.5 py-1.5 rounded bg-slate-800 border border-slate-700 text-sm">
           </div>
           <div>
             <label class="text-xs text-slate-400">Mangga (kg)</label>
-            <input type="number" id="qtyMangga" value="80" class="w-full mt-1 px-2.5 py-1.5 rounded bg-slate-800 border border-slate-700 text-sm">
+            <input type="number" min="0" step="any" id="qtyMangga" value="80" class="w-full mt-1 px-2.5 py-1.5 rounded bg-slate-800 border border-slate-700 text-sm">
           </div>
           <div>
             <label class="text-xs text-slate-400">Jeruk (kg)</label>
-            <input type="number" id="qtyJeruk" value="70" class="w-full mt-1 px-2.5 py-1.5 rounded bg-slate-800 border border-slate-700 text-sm">
+            <input type="number" min="0" step="any" id="qtyJeruk" value="70" class="w-full mt-1 px-2.5 py-1.5 rounded bg-slate-800 border border-slate-700 text-sm">
           </div>
           <div>
             <label class="text-xs text-slate-400">Apel (kg)</label>
-            <input type="number" id="qtyApel" value="50" class="w-full mt-1 px-2.5 py-1.5 rounded bg-slate-800 border border-slate-700 text-sm">
+            <input type="number" min="0" step="any" id="qtyApel" value="50" class="w-full mt-1 px-2.5 py-1.5 rounded bg-slate-800 border border-slate-700 text-sm">
           </div>
         </div>
 
         <div class="md:col-span-3 flex justify-end">
-          <button type="submit" class="px-6 py-2 bg-emerald-500 hover:bg-emerald-600 text-slate-950 font-semibold rounded-lg text-sm">
+          <button id="createBatchBtn" type="submit" class="px-6 py-2 bg-emerald-500 hover:bg-emerald-600 disabled:opacity-60 text-slate-950 font-semibold rounded-lg text-sm transition">
             Simpan & Catat ke Blockchain
           </button>
         </div>

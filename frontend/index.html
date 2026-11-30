@@ -4,6 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>ChainTrack Agro — Login & Verifikasi</title>
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 40'%3E%3Crect width='40' height='40' rx='8' fill='%2310b981'/%3E%3Ctext x='50%25' y='55%25' dominant-baseline='middle' text-anchor='middle' font-family='sans-serif' font-weight='bold' font-size='18' fill='%23020617'%3ECT%3C/text%3E%3C/svg%3E">
   <script src="https://cdn.tailwindcss.com"></script>
 </head>
 <body class="bg-slate-900 text-slate-100 min-h-screen flex items-center justify-center p-4">
@@ -29,7 +30,8 @@
           <input type="password" id="password" required value="123456"
             class="w-full px-4 py-2.5 rounded-lg bg-slate-900 border border-slate-600 focus:border-emerald-500 outline-none">
         </div>
-        <button type="submit" class="w-full py-2.5 bg-emerald-500 hover:bg-emerald-600 text-slate-950 font-semibold rounded-lg transition">
+        <div id="loginError" class="hidden text-xs text-rose-400 bg-rose-950/60 border border-rose-800 rounded-lg px-3 py-2"></div>
+        <button id="loginBtn" type="submit" class="w-full py-2.5 bg-emerald-500 hover:bg-emerald-600 disabled:opacity-60 text-slate-950 font-semibold rounded-lg transition">
           Masuk ke Dashboard
         </button>
       </form>
@@ -37,9 +39,9 @@
       <div class="mt-6 pt-4 border-t border-slate-700 text-xs text-slate-400 space-y-1">
         <p class="font-semibold text-slate-300">Klik cepat akun demonstrasi (Pass: 123456):</p>
         <div class="flex gap-2 pt-1">
-          <button onclick="fillLogin('perkebunan')" class="px-2.5 py-1 bg-slate-700 hover:bg-slate-600 rounded">Perkebunan A</button>
-          <button onclick="fillLogin('gudang')" class="px-2.5 py-1 bg-slate-700 hover:bg-slate-600 rounded">Gudang B</button>
-          <button onclick="fillLogin('supermarket')" class="px-2.5 py-1 bg-slate-700 hover:bg-slate-600 rounded">Supermarket C</button>
+          <button type="button" onclick="fillLogin('perkebunan')" class="px-2.5 py-1 bg-slate-700 hover:bg-slate-600 rounded">Perkebunan A</button>
+          <button type="button" onclick="fillLogin('gudang')" class="px-2.5 py-1 bg-slate-700 hover:bg-slate-600 rounded">Gudang B</button>
+          <button type="button" onclick="fillLogin('supermarket')" class="px-2.5 py-1 bg-slate-700 hover:bg-slate-600 rounded">Supermarket C</button>
         </div>
       </div>
     </div>
@@ -52,7 +54,7 @@
         <input type="text" id="verifyHashInput" placeholder="Masukkan 0x..."
           value="0x7a9d8532c1b4e8f9a0d2c3b4a5e6f7890123456789abcdef0123456789abcdef"
           class="w-full px-4 py-2.5 rounded-lg bg-slate-900 border border-slate-600 text-xs font-mono mb-3">
-        <button onclick="verifyTx()" class="w-full py-2 bg-amber-500 hover:bg-amber-600 text-slate-950 font-semibold rounded-lg transition">
+        <button id="verifyBtn" type="button" onclick="verifyTx()" class="w-full py-2 bg-amber-500 hover:bg-amber-600 disabled:opacity-60 text-slate-950 font-semibold rounded-lg transition">
           Verifikasi ke Ledger
         </button>
         <div id="verifyResult" class="mt-4 text-xs bg-slate-900 p-3 rounded-lg border border-slate-700 hidden"></div>
@@ -64,44 +66,87 @@
   </div>
 
   <script>
+    function escapeHtml(value) {
+      return String(value ?? '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+    }
+
     function fillLogin(role) {
       document.getElementById('username').value = role;
       document.getElementById('password').value = '123456';
+      document.getElementById('loginError').classList.add('hidden');
     }
 
     document.getElementById('loginForm').addEventListener('submit', async (e) => {
       e.preventDefault();
       const username = document.getElementById('username').value.trim();
       const password = document.getElementById('password').value;
+      const loginBtn = document.getElementById('loginBtn');
+      const errorBox = document.getElementById('loginError');
 
-      const res = await fetch('/api/login', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ username, password })
-      });
-      const data = await res.json();
-      if (res.ok) {
-        localStorage.setItem('ct_token', data.token);
-        localStorage.setItem('ct_user', JSON.stringify(data.user));
-        window.location.href = '/dashboard.html';
-      } else {
-        alert(data.error);
+      errorBox.classList.add('hidden');
+      loginBtn.disabled = true;
+      loginBtn.textContent = 'Memproses...';
+
+      try {
+        const res = await fetch('/api/login', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ username, password })
+        });
+        const data = await res.json();
+        if (res.ok) {
+          localStorage.setItem('ct_token', data.token);
+          localStorage.setItem('ct_user', JSON.stringify(data.user));
+          window.location.href = '/dashboard.html';
+        } else {
+          errorBox.textContent = data.error || 'Gagal masuk ke sistem';
+          errorBox.classList.remove('hidden');
+        }
+      } catch (err) {
+        errorBox.textContent = 'Gagal terhubung ke server. Periksa koneksi Anda.';
+        errorBox.classList.remove('hidden');
+      } finally {
+        loginBtn.disabled = false;
+        loginBtn.textContent = 'Masuk ke Dashboard';
       }
     });
 
     async function verifyTx() {
       const hash = document.getElementById('verifyHashInput').value.trim();
       const box = document.getElementById('verifyResult');
-      const res = await fetch(`/api/verify/${hash}`);
-      const data = await res.json();
+      const btn = document.getElementById('verifyBtn');
+
       box.classList.remove('hidden');
-      if (data.valid) {
-        box.innerHTML = `<span class="text-emerald-400 font-bold">VALID & TERVERIFIKASI</span><br>
-          Batch: <b>${data.record.tracking_number}</b> (${data.record.total_weight_kg} kg)<br>
-          Aksi: ${data.record.action} | Block: #${data.record.block_number}<br>
-          Status Batch: ${data.record.current_batch_status}`;
-      } else {
-        box.innerHTML = `<span class="text-rose-400 font-bold">TIDAK DITEMUKAN:</span> ${data.message}`;
+      if (!hash) {
+        box.innerHTML = '<span class="text-rose-400 font-bold">INPUT KOSONG:</span> Masukkan hash transaksi terlebih dahulu.';
+        return;
+      }
+
+      btn.disabled = true;
+      btn.textContent = 'Memeriksa Ledger...';
+
+      try {
+        const res = await fetch(`/api/verify/${encodeURIComponent(hash)}`);
+        const data = await res.json();
+        if (data.valid) {
+          box.innerHTML = `<span class="text-emerald-400 font-bold">VALID & TERVERIFIKASI</span><br>
+            Batch: <b>${escapeHtml(data.record.tracking_number)}</b> (${escapeHtml(data.record.total_weight_kg)} kg)<br>
+            Aksi: ${escapeHtml(data.record.action)} | Block: #${escapeHtml(data.record.block_number)}<br>
+            Status Ledger: ${escapeHtml(data.record.status)}<br>
+            Status Batch: ${escapeHtml(data.record.current_batch_status)}`;
+        } else {
+          box.innerHTML = `<span class="text-rose-400 font-bold">TIDAK DITEMUKAN:</span> ${escapeHtml(data.message || 'Hash tidak valid')}`;
+        }
+      } catch (err) {
+        box.innerHTML = '<span class="text-rose-400 font-bold">ERROR:</span> Gagal menghubungi server verifikasi.';
+      } finally {
+        btn.disabled = false;
+        btn.textContent = 'Verifikasi ke Ledger';
       }
     }
   </script>

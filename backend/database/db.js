@@ -2,24 +2,41 @@ require('dotenv').config();
 const mysql = require('mysql2/promise');
 const bcrypt = require('bcryptjs');
 
+const isServerless = Boolean(process.env.VERCEL);
+const useSsl =
+  process.env.DB_SSL === 'true' ||
+  (process.env.DB_SSL !== 'false' &&
+    ((process.env.DB_HOST && process.env.DB_HOST.includes('tidbcloud.com')) ||
+      process.env.NODE_ENV === 'production'));
+
 const dbConfig = {
   host: process.env.DB_HOST || '127.0.0.1',
   user: process.env.DB_USER || 'root',
   password: process.env.DB_PASSWORD !== undefined ? process.env.DB_PASSWORD : '',
   database: process.env.DB_NAME || 'chaintrack_agro',
   port: Number(process.env.DB_PORT) || 3306,
+  connectTimeout: Number(process.env.DB_CONNECT_TIMEOUT) || 10000,
   waitForConnections: true,
-  connectionLimit: 10
+  connectionLimit: Number(process.env.DB_CONNECTION_LIMIT) || (isServerless ? 5 : 10),
+  enableKeepAlive: true,
+  keepAliveInitialDelay: 10000
 };
 
-if (process.env.DB_SSL === 'true' || (process.env.DB_HOST && process.env.DB_HOST.includes('tidbcloud.com'))) {
-  dbConfig.ssl = { minVersion: 'TLSv1.2', rejectUnauthorized: false };
+if (useSsl) {
+  dbConfig.ssl = {
+    minVersion: 'TLSv1.2',
+    rejectUnauthorized: process.env.DB_SSL_REJECT_UNAUTHORIZED === 'true'
+  };
 }
 
 const pool = mysql.createPool(dbConfig);
 
 let initPromise = null;
 
+/**
+ * Menginisialisasi skema tabel dan data demonstrasi awal secara idempoten.
+ * Cache promise akan di-reset otomatis jika terjadi kegagalan koneksi sementara.
+ */
 async function initDatabase() {
   if (initPromise) return initPromise;
 
@@ -100,30 +117,42 @@ async function initDatabase() {
         await conn.query("INSERT IGNORE INTO warehouses VALUES (1, 'Gudang Distribusi B', 'Surabaya, Jawa Timur')");
         await conn.query("INSERT IGNORE INTO supermarkets VALUES (1, 'Supermarket C', 'Jakarta Selatan')");
 
-        await conn.query(`INSERT INTO product_batches 
+        await conn.query(`INSERT IGNORE INTO product_batches 
           (id, tracking_number, plantation_id, warehouse_id, supermarket_id, total_weight_kg, harvest_date, condition_note, storage_location, status, offchain_hash)
           VALUES (1, 'CT-2026-001', 1, 1, 1, 300, '2026-11-24', 'Segar, Grade A, Kemasan Crate Berventilasi', 'Menunggu Pengiriman', 'Created', 'sha256:9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08')`);
 
-        await conn.query(
-          "INSERT INTO batch_items (batch_id, fruit_name, quantity_kg, verified_kg) VALUES ?",
-          [[
-            [1, 'Pisang', 100, 100],
-            [1, 'Mangga', 80, 80],
-            [1, 'Jeruk', 70, 70],
-            [1, 'Apel', 50, 50]
-          ]]
-        );
+        const [itemRows] = await conn.query("SELECT COUNT(*) AS count FROM batch_items WHERE batch_id = 1");
+        if (itemRows[0].count === 0) {
+          await conn.query(
+            "INSERT INTO batch_items (batch_id, fruit_name, quantity_kg, verified_kg) VALUES ?",
+            [[
+              [1, 'Pisang', 100, 100],
+              [1, 'Mangga', 80, 80],
+              [1, 'Jeruk', 70, 70],
+              [1, 'Apel', 50, 50]
+            ]]
+          );
+        }
 
-        await conn.query(`INSERT INTO tracking_histories (batch_id, status, location, notes, actor_role)
-          VALUES (1, 'Created', 'Perkebunan A', 'Inisialisasi Batch CT-2026-001 (Total 300 kg)', 'plantation')`);
+        const [histRows] = await conn.query("SELECT COUNT(*) AS count FROM tracking_histories WHERE batch_id = 1");
+        if (histRows[0].count === 0) {
+          await conn.query(`INSERT INTO tracking_histories (batch_id, status, location, notes, actor_role)
+            VALUES (1, 'Created', 'Perkebunan A', 'Inisialisasi Batch CT-2026-001 (Total 300 kg)', 'plantation')`);
+        }
 
-        await conn.query(`INSERT INTO blockchain_transactions (batch_id, action, tx_hash, block_number, status)
-          VALUES (1, 'CREATE_BATCH', '0x7a9d8532c1b4e8f9a0d2c3b4a5e6f7890123456789abcdef0123456789abcdef', 102, 'CONFIRMED (Besu QBFT)')`);
+        const [txRows] = await conn.query("SELECT COUNT(*) AS count FROM blockchain_transactions WHERE batch_id = 1");
+        if (txRows[0].count === 0) {
+          await conn.query(`INSERT INTO blockchain_transactions (batch_id, action, tx_hash, block_number, status)
+            VALUES (1, 'CREATE_BATCH', '0x7a9d8532c1b4e8f9a0d2c3b4a5e6f7890123456789abcdef0123456789abcdef', 102, 'CONFIRMED (Besu QBFT)')`);
+        }
       }
     } finally {
       conn.release();
     }
-  })();
+  })().catch((err) => {
+    initPromise = null;
+    throw err;
+  });
 
   return initPromise;
 }

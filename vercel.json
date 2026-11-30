@@ -1,6 +1,17 @@
 {
   "version": 2,
   "regions": ["sin1"],
+  "headers": [
+    {
+      "source": "/api/(.*)",
+      "headers": [
+        {
+          "key": "Cache-Control",
+          "value": "no-store, max-age=0"
+        }
+      ]
+    }
+  ],
   "rewrites": [
     {
       "source": "/api/(.*)",
@@ -17,6 +28,10 @@
     {
       "source": "/app.js",
       "destination": "/frontend/app.js"
+    },
+    {
+      "source": "/frontend/(.*)",
+      "destination": "/frontend/$1"
     },
     {
       "source": "/(.*)",
