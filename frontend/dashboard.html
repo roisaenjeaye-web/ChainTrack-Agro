@@ -206,7 +206,8 @@
       </header>
 
       <!-- Scrollable Main Content -->
-      <main id="mainScrollArea" class="relative flex-1 overflow-y-auto scroll-smooth p-4 lg:p-6 space-y-6">
+      <main id="mainScrollArea" class="relative flex flex-1 flex-col overflow-y-auto scroll-smooth p-4 lg:p-6">
+        <div class="flex-1 space-y-5">
         <!-- Page Header -->
         <div id="pageHeaderSection" class="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between animate-fade-in-up">
           <div>
@@ -405,10 +406,11 @@
           <div id="batchesContainer" class="space-y-6"></div>
         </section>
 
-        <!-- Section Verifikasi Hash Publik (Dalam Dashboard, Tanpa Form Login/Register) -->
-        <section id="verifySection" class="hidden space-y-6 animate-fade-in-up">
-          <div class="dropx-card overflow-hidden max-w-3xl">
-            <div class="gradient-primary relative overflow-hidden p-6 text-white">
+        <!-- Section Verifikasi Hash Publik (Full-Width 2 Kolom, Tanpa Form Login/Register) -->
+        <section id="verifySection" class="hidden animate-fade-in-up">
+          <div class="grid gap-5 lg:grid-cols-12 items-start">
+          <div class="dropx-card overflow-hidden lg:col-span-7">
+            <div class="gradient-primary relative overflow-hidden p-5 sm:p-6 text-white">
               <div class="absolute -right-4 -top-4 h-24 w-24 rounded-full bg-white/10"></div>
               <div class="absolute -bottom-6 -right-6 h-28 w-28 rounded-full bg-white/5"></div>
               <div class="relative flex items-start justify-between gap-3">
@@ -427,7 +429,7 @@
               </div>
             </div>
 
-            <div class="p-6 space-y-4">
+            <div class="p-5 sm:p-6 space-y-4">
               <div class="space-y-1.5">
                 <label for="dashVerifyHashInput" class="block text-sm font-medium">Transaction Hash</label>
                 <div class="flex flex-col sm:flex-row gap-2.5">
@@ -445,10 +447,28 @@
               <div id="dashVerifyResult" class="hidden rounded-xl border bg-[var(--muted)] p-4 text-xs leading-relaxed"></div>
             </div>
           </div>
+
+          <aside class="dropx-card p-5 sm:p-6 space-y-4 lg:col-span-5">
+            <div class="flex items-center justify-between border-b pb-3">
+              <div>
+                <h3 class="text-sm font-bold">Transaksi Ledger Terbaru</h3>
+                <p class="text-xs text-[var(--muted-foreground)]">Klik audit pada transaksi untuk mengecek integritasnya.</p>
+              </div>
+              <span id="dashLedgerTotalBadge" class="rounded-full bg-primary/10 px-2.5 py-0.5 text-xs font-semibold text-primary">0 TX</span>
+            </div>
+
+            <div id="dashVerifyLedgerFeed" class="space-y-2.5 max-h-[340px] overflow-y-auto pr-1"></div>
+
+            <div class="rounded-xl border bg-[var(--muted)]/50 p-3.5 text-xs text-[var(--muted-foreground)] space-y-1">
+              <p class="font-semibold text-[var(--foreground)]">Bagaimana Audit Bekerja?</p>
+              <p>Sistem mencocokkan <span class="font-mono text-[11px]">tx_hash</span> di ledger dengan segel kriptografi SHA-256 (<span class="font-mono text-[11px]">sealed_hash</span>) dari data batch untuk memastikan tidak ada perubahan ilegal.</p>
+            </div>
+          </aside>
+          </div>
         </section>
 
         <!-- Section Farm-to-Fork QR (Menyatu dalam Dashboard + Opsi Buka Page Publik Terpisah) -->
-        <section id="farmToForkSection" class="hidden space-y-6 animate-fade-in-up">
+        <section id="farmToForkSection" class="hidden space-y-5 animate-fade-in-up">
           <div class="dropx-card p-5 flex flex-wrap items-end justify-between gap-4">
             <div class="flex-1 min-w-[220px] space-y-1.5">
               <label for="ftfBatchSelect" class="block text-xs font-semibold uppercase tracking-wider text-[var(--muted-foreground)]">
@@ -468,13 +488,16 @@
             </div>
           </div>
 
-          <div id="ftfContent" class="space-y-6"></div>
+          <div id="ftfContent" class="space-y-5"></div>
         </section>
+        </div>
 
-        <!-- DropX Footer -->
-        <footer class="mt-8 flex flex-col gap-2 border-t pt-4 text-xs text-[var(--muted-foreground)] sm:flex-row sm:items-center sm:justify-between">
-          <span>&copy; 2026 ChainTrack Agro &bull; Hyperledger Besu Supply Chain</span>
-          <span>Agricultural Traceability &amp; Ledger Dashboard</span>
+        <!-- DropX Footer (Selalu Rapi di Dasar Layar) -->
+        <footer class="mt-auto pt-6">
+          <div class="flex flex-col gap-2 border-t pt-4 text-xs text-[var(--muted-foreground)] sm:flex-row sm:items-center sm:justify-between">
+            <span>&copy; 2026 ChainTrack Agro &bull; Hyperledger Besu Supply Chain</span>
+            <span>Agricultural Traceability &amp; Ledger Dashboard</span>
+          </div>
         </footer>
       </main>
     </div>

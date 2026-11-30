@@ -614,28 +614,69 @@ function openVerifyForHash(txHash) {
 
 function renderVerifyQuickList() {
   const container = document.getElementById('dashVerifyQuickList');
-  if (!container) return;
+  const feedEl = document.getElementById('dashVerifyLedgerFeed');
+  const totalBadge = document.getElementById('dashLedgerTotalBadge');
   const recentTxs = [];
   for (const b of allBatches) {
     for (const tx of b.transactions || []) {
-      recentTxs.push({ tracking: b.tracking_number, action: tx.action, hash: tx.tx_hash });
+      recentTxs.push({
+        tracking: b.tracking_number,
+        action: tx.action,
+        block: tx.block_number,
+        status: tx.status,
+        hash: tx.tx_hash,
+        tampered: Boolean(b.integrity?.tampered)
+      });
     }
   }
-  if (recentTxs.length === 0) {
-    container.innerHTML = '';
-    return;
-  }
-  const chips = recentTxs.slice(0, 6).map((t) => `
-    <button type="button" onclick="openVerifyForHash('${escapeHtml(t.hash)}')"
-      class="rounded-lg border bg-[var(--muted)] px-2.5 py-1 text-[11px] font-medium transition-colors hover:border-primary/40 hover:bg-primary/10 hover:text-primary">
-      ${escapeHtml(t.tracking)} · ${escapeHtml(t.action)}
-    </button>
-  `).join('');
 
-  container.innerHTML = `
-    <p class="text-[11px] font-semibold uppercase tracking-wider text-[var(--muted-foreground)]">Pilih Cepat TX Hash Batch:</p>
-    <div class="flex flex-wrap gap-2">${chips}</div>
-  `;
+  if (totalBadge) totalBadge.textContent = `${recentTxs.length} TX`;
+
+  if (container) {
+    if (recentTxs.length === 0) {
+      container.innerHTML = '';
+    } else {
+      const chips = recentTxs.slice(0, 6).map((t) => `
+        <button type="button" onclick="openVerifyForHash('${escapeHtml(t.hash)}')"
+          class="rounded-lg border bg-[var(--muted)] px-2.5 py-1 text-[11px] font-medium transition-colors hover:border-primary/40 hover:bg-primary/10 hover:text-primary">
+          ${escapeHtml(t.tracking)} · ${escapeHtml(t.action)}
+        </button>
+      `).join('');
+      container.innerHTML = `
+        <p class="text-[11px] font-semibold uppercase tracking-wider text-[var(--muted-foreground)]">Pilih Cepat TX Hash Batch:</p>
+        <div class="flex flex-wrap gap-2">${chips}</div>
+      `;
+    }
+  }
+
+  if (feedEl) {
+    if (recentTxs.length === 0) {
+      feedEl.innerHTML = '<p class="text-xs text-[var(--muted-foreground)]">Belum ada transaksi tercatat di ledger.</p>';
+    } else {
+      feedEl.innerHTML = recentTxs.slice().reverse().map((t) => `
+        <div class="rounded-lg border bg-[var(--muted)]/40 p-3 text-xs space-y-1.5">
+          <div class="flex items-center justify-between gap-2">
+            <span class="font-semibold text-primary">${escapeHtml(t.tracking)} · ${escapeHtml(t.action)}</span>
+            <span class="rounded-full px-2 py-0.5 text-[10px] font-semibold ${
+              t.tampered
+                ? 'bg-red-500/15 text-red-600 dark:text-red-400'
+                : 'bg-emerald-500/15 text-emerald-600 dark:text-emerald-400'
+            }">
+              ${t.tampered ? '⚠ Tampered' : `Block #${escapeHtml(t.block)}`}
+            </span>
+          </div>
+          <p class="font-mono text-[11px] text-[var(--muted-foreground)] truncate">${escapeHtml(t.hash)}</p>
+          <div class="flex items-center justify-between gap-2 pt-0.5">
+            <span class="text-[11px] text-[var(--muted-foreground)] truncate">${escapeHtml(t.status)}</span>
+            <button type="button" onclick="openVerifyForHash('${escapeHtml(t.hash)}')"
+              class="shrink-0 rounded-md bg-primary/10 px-2.5 py-1 text-[11px] font-semibold text-primary hover:bg-primary/20 transition-colors">
+              Audit TX
+            </button>
+          </div>
+        </div>
+      `).join('');
+    }
+  }
 }
 
 async function verifyDashboardTx() {
