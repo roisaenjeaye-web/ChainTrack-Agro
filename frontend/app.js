@@ -45,7 +45,7 @@ function addBatchItemRow(defaultName = '', defaultQty = '') {
   if (!container) return;
 
   const row = document.createElement('div');
-  row.className = 'batch-item-row grid grid-cols-[1fr_110px_auto] sm:grid-cols-[1fr_140px_auto] gap-2 items-center';
+  row.className = 'batch-item-row grid grid-cols-[1fr_84px_auto] sm:grid-cols-[1fr_140px_auto] gap-2 items-center';
   row.innerHTML = `
     <input type="text" maxlength="50" required placeholder="Nama barang (misal: Kopi Arabika, Durian, Beras)"
       value="${escapeHtml(defaultName)}"
@@ -110,8 +110,8 @@ let sidebarCollapsed = localStorage.getItem('ct_sidebar_collapsed') === 'true';
 function applySidebarCollapse() {
   const sidebar = document.getElementById('appSidebar');
   if (!sidebar) return;
-  sidebar.classList.toggle('w-[60px]', sidebarCollapsed);
-  sidebar.classList.toggle('w-[252px]', !sidebarCollapsed);
+  sidebar.classList.toggle('lg:w-[60px]', sidebarCollapsed);
+  sidebar.classList.toggle('lg:w-[252px]', !sidebarCollapsed);
   sidebar.querySelectorAll('.sidebar-label').forEach((el) => {
     el.classList.toggle('lg:hidden', sidebarCollapsed);
   });
@@ -123,12 +123,20 @@ function toggleCollapseSidebar() {
   sidebarCollapsed = !sidebarCollapsed;
   localStorage.setItem('ct_sidebar_collapsed', String(sidebarCollapsed));
   applySidebarCollapse();
+  setTimeout(() => {
+    dashboardMapInstance?.invalidateSize?.();
+    ftfMapInstance?.invalidateSize?.();
+  }, 220);
 }
 
 function setMobileSidebar(open) {
   const sidebar = document.getElementById('appSidebar');
   const backdrop = document.getElementById('sidebarBackdrop');
   if (!sidebar || !backdrop) return;
+  if (open) {
+    document.getElementById('userMenuDropdown')?.classList.add('hidden');
+    document.getElementById('notifDropdown')?.classList.add('hidden');
+  }
   sidebar.classList.toggle('-translate-x-full', !open);
   sidebar.classList.toggle('translate-x-0', open);
   backdrop.classList.toggle('hidden', !open);
@@ -177,9 +185,10 @@ document.addEventListener('keydown', (e) => {
     document.getElementById('batchSearchInput')?.focus();
   }
   if (e.key === 'Escape') {
+    setMobileSidebar(false);
     closeQrModal();
     closeProfileModal();
-    document.getElementById('docPreviewModal')?.classList.add('hidden');
+    closeDocPreviewModal();
   }
 });
 
@@ -316,22 +325,28 @@ function setDashboardView(view, selectedTracking = null) {
   }
 }
 
+let scrollSpyTicking = false;
 document.getElementById('mainScrollArea')?.addEventListener('scroll', () => {
   if (currentView === 'verify' || currentView === 'farmtofork' || currentView === 'admin' || Date.now() < suppressScrollSpyUntil) return;
-  const scrollArea = document.getElementById('mainScrollArea');
-  const createEl = document.getElementById('plantationCreatePanel');
-  const batchesEl = document.getElementById('batchesSection');
-  if (!scrollArea || !batchesEl) return;
+  if (scrollSpyTicking) return;
+  scrollSpyTicking = true;
+  requestAnimationFrame(() => {
+    scrollSpyTicking = false;
+    const scrollArea = document.getElementById('mainScrollArea');
+    const createEl = document.getElementById('plantationCreatePanel');
+    const batchesEl = document.getElementById('batchesSection');
+    if (!scrollArea || !batchesEl) return;
 
-  const pos = scrollArea.scrollTop + 120;
-  if (pos >= batchesEl.offsetTop) {
-    updateNavActiveState('batches');
-  } else if (createEl && !createEl.classList.contains('hidden') && pos >= createEl.offsetTop) {
-    updateNavActiveState('create');
-  } else {
-    updateNavActiveState('overview');
-  }
-});
+    const pos = scrollArea.scrollTop + 120;
+    if (pos >= batchesEl.offsetTop) {
+      updateNavActiveState('batches');
+    } else if (createEl && !createEl.classList.contains('hidden') && pos >= createEl.offsetTop) {
+      updateNavActiveState('create');
+    } else {
+      updateNavActiveState('overview');
+    }
+  });
+}, { passive: true });
 
 const FTF_STAGES = [
   { key: 'Created', label: 'Dibuat' },
@@ -441,11 +456,11 @@ function renderFarmToForkInDashboard(trackingNumber) {
   const telemetryHtml = (batch.telemetry || []).length > 0
     ? batch.telemetry.map((t) => `
       <div class="flex items-center justify-between gap-3 rounded-lg border bg-[var(--muted)]/40 px-3.5 py-2.5 text-xs">
-        <div>
+        <div class="min-w-0 flex-1">
           <p class="font-semibold">${escapeHtml(t.temperature_c)}°C &bull; ${escapeHtml(t.humidity_pct)}% RH</p>
-          <p class="text-[11px] text-[var(--muted-foreground)]">${escapeHtml(t.location)} (${escapeHtml(t.sensor_id)}) &bull; ${formatTimestamp(t.recorded_at)}</p>
+          <p class="text-[11px] text-[var(--muted-foreground)] break-words">${escapeHtml(t.location)} (${escapeHtml(t.sensor_id)}) &bull; ${formatTimestamp(t.recorded_at)}</p>
         </div>
-        <span class="rounded-full px-2.5 py-0.5 text-[11px] font-semibold ${
+        <span class="shrink-0 rounded-full px-2.5 py-0.5 text-[11px] font-semibold ${
           t.status === 'NORMAL'
             ? 'bg-emerald-500/15 text-emerald-600 dark:text-emerald-400'
             : 'bg-red-500/15 text-red-600 dark:text-red-400'
@@ -456,9 +471,9 @@ function renderFarmToForkInDashboard(trackingNumber) {
 
   const docsHtml = (batch.documents || []).length > 0
     ? batch.documents.map((d) => `
-      <div class="rounded-lg border bg-[var(--muted)]/40 p-3 text-xs space-y-1">
-        <div class="flex items-center justify-between gap-2">
-          <span class="font-semibold">${escapeHtml(d.doc_name)}</span>
+      <div class="rounded-lg border bg-[var(--muted)]/40 p-3 text-xs space-y-1 min-w-0">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <span class="font-semibold break-words">${escapeHtml(d.doc_name)}</span>
           <div class="flex items-center gap-1.5 shrink-0">
             ${d.file_data ? `<button type="button" onclick="openDocPreviewModal(${batch.id}, ${d.id})" class="rounded-md border border-emerald-500/30 bg-emerald-500/10 px-2 py-0.5 text-[11px] font-medium text-emerald-600 dark:text-emerald-400 hover:bg-emerald-500/20">Pratinjau</button>` : ''}
             <span class="rounded-md bg-primary/10 px-2 py-0.5 text-[11px] font-medium text-primary">${escapeHtml(d.doc_type)}</span>
@@ -482,12 +497,12 @@ function renderFarmToForkInDashboard(trackingNumber) {
   content.innerHTML = `
     ${issueBannerHtml}
 
-    <div class="dropx-card p-5 border ${integrity.tampered ? 'border-red-500/40 bg-red-500/10' : 'border-emerald-500/40 bg-emerald-500/10'} flex flex-wrap items-center justify-between gap-4">
-      <div class="flex items-center gap-3">
+    <div class="dropx-card p-4 sm:p-5 border ${integrity.tampered ? 'border-red-500/40 bg-red-500/10' : 'border-emerald-500/40 bg-emerald-500/10'} flex flex-wrap items-center justify-between gap-3 sm:gap-4">
+      <div class="flex items-center gap-3 min-w-0">
         <div class="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl ${integrity.tampered ? 'bg-red-500 text-white' : 'bg-emerald-600 text-white'}">
           <svg class="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10"/><path d="m9 12 2 2 4-4"/></svg>
         </div>
-        <div>
+        <div class="min-w-0">
           <h4 class="text-sm font-bold ${integrity.tampered ? 'text-red-600 dark:text-red-400' : 'text-emerald-700 dark:text-emerald-400'}">
             ${integrity.tampered ? 'PERINGATAN: Data Off-Chain Terindikasi Dimanipulasi!' : 'Terverifikasi Otentik &amp; Integritas Terjaga'}
           </h4>
@@ -507,16 +522,16 @@ function renderFarmToForkInDashboard(trackingNumber) {
       </div>
     </div>
 
-    <div class="dropx-card p-6 grid gap-6 md:grid-cols-[1fr_auto] items-center">
-      <div class="space-y-3">
+    <div class="dropx-card p-4 sm:p-6 grid gap-5 sm:gap-6 md:grid-cols-[1fr_auto] items-center">
+      <div class="space-y-3 min-w-0">
         <div class="flex flex-wrap items-center gap-2.5">
-          <h3 class="text-2xl font-bold tracking-tight">${escapeHtml(batch.tracking_number)}</h3>
+          <h3 class="text-xl sm:text-2xl font-bold tracking-tight">${escapeHtml(batch.tracking_number)}</h3>
           <span class="rounded-full border px-3 py-0.5 text-xs font-semibold ${getStatusBadgeClass(batch.status)}">${escapeHtml(batch.status)}</span>
         </div>
         <p class="text-sm text-[var(--muted-foreground)]">
           <b class="text-[var(--foreground)]">${escapeHtml(batch.plantation_name)}</b> &rarr; <b class="text-[var(--foreground)]">${escapeHtml(batch.warehouse_name)}</b> &rarr; <b class="text-[var(--foreground)]">${escapeHtml(batch.supermarket_name)}</b>
         </p>
-        <div class="grid grid-cols-2 sm:grid-cols-4 gap-3 pt-1 text-xs">
+        <div class="grid grid-cols-2 sm:grid-cols-4 gap-2.5 sm:gap-3 pt-1 text-xs">
           <div class="rounded-lg border bg-[var(--muted)]/40 p-2.5">
             <p class="text-[var(--muted-foreground)]">Tanggal Panen</p>
             <p class="font-semibold mt-0.5">${escapeHtml(batch.harvest_date)}</p>
@@ -539,39 +554,39 @@ function renderFarmToForkInDashboard(trackingNumber) {
         </p>
       </div>
 
-      <div class="flex flex-col items-center rounded-xl border bg-white p-3 text-slate-900 shadow-sm">
+      <div class="flex flex-col items-center justify-self-center md:justify-self-auto rounded-xl border bg-white p-3 text-slate-900 shadow-sm">
         <img src="${qrUrl}" alt="QR Code ${escapeHtml(batch.tracking_number)}" class="h-32 w-32">
         <span class="mt-1.5 font-mono text-[11px] font-semibold">${escapeHtml(batch.tracking_number)}</span>
       </div>
     </div>
 
-    <div class="dropx-card p-6">
+    <div class="dropx-card p-4 sm:p-6">
       <h4 class="text-xs font-semibold uppercase tracking-wider text-[var(--muted-foreground)] mb-4">Alur Perjalanan Farm-to-Fork</h4>
-      <div class="grid grid-cols-3 sm:grid-cols-6 gap-4">${stepperHtml}</div>
+      <div class="grid grid-cols-3 sm:grid-cols-6 gap-3 sm:gap-4">${stepperHtml}</div>
     </div>
 
-    <div class="dropx-card p-6 space-y-3">
+    <div class="dropx-card p-4 sm:p-6 space-y-3">
       <h4 class="text-xs font-semibold uppercase tracking-wider text-[var(--muted-foreground)]">Peta Rute Distribusi Geospasial</h4>
-      <div id="ftfRouteMap" class="h-64 w-full rounded-xl border bg-[var(--muted)]/30 z-0"></div>
+      <div id="ftfRouteMap" class="h-52 sm:h-64 w-full rounded-xl border bg-[var(--muted)]/30 z-0"></div>
     </div>
 
-    <div class="dropx-card p-6 space-y-3">
+    <div class="dropx-card p-4 sm:p-6 space-y-3">
       <h4 class="text-xs font-semibold uppercase tracking-wider text-[var(--muted-foreground)]">Komposisi &amp; Rekonsiliasi Berat (${(batch.items || []).length} Barang)</h4>
-      <div class="grid grid-cols-2 md:grid-cols-4 gap-3">${itemsHtml}</div>
+      <div class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-3">${itemsHtml}</div>
     </div>
 
-    <div class="grid gap-6 md:grid-cols-2">
-      <div class="dropx-card p-6 space-y-3">
+    <div class="grid gap-4 sm:gap-6 md:grid-cols-2">
+      <div class="dropx-card min-w-0 p-4 sm:p-6 space-y-3">
         <h4 class="text-xs font-semibold uppercase tracking-wider text-[var(--muted-foreground)]">Monitoring Cold Chain</h4>
         <div class="space-y-2">${telemetryHtml}</div>
       </div>
-      <div class="dropx-card p-6 space-y-3">
+      <div class="dropx-card min-w-0 p-4 sm:p-6 space-y-3">
         <h4 class="text-xs font-semibold uppercase tracking-wider text-[var(--muted-foreground)]">Dokumen &amp; Sertifikasi</h4>
         <div class="space-y-2">${docsHtml}</div>
       </div>
     </div>
 
-    <div class="dropx-card p-6 space-y-3">
+    <div class="dropx-card p-4 sm:p-6 space-y-3">
       <h4 class="text-xs font-semibold uppercase tracking-wider text-[var(--muted-foreground)]">Riwayat Tracking Distribusi</h4>
       <div class="space-y-3 pl-1">${historyHtml}</div>
     </div>
@@ -647,8 +662,8 @@ function showToast(message, isError = false) {
   if (!toast) return;
   toast.textContent = message;
   toast.className = isError
-    ? 'rounded-xl px-4 py-3 text-sm font-medium border border-red-500/30 bg-red-500/10 text-red-600 dark:text-red-400'
-    : 'rounded-xl px-4 py-3 text-sm font-medium border border-emerald-500/30 bg-emerald-500/10 text-emerald-600 dark:text-emerald-400';
+    ? 'fixed bottom-4 left-3.5 right-3.5 sm:left-auto sm:right-6 sm:max-w-md z-50 rounded-xl px-4 py-3 text-sm font-medium border border-red-500/35 bg-red-50 dark:bg-red-950/90 text-red-700 dark:text-red-300 shadow-lg backdrop-blur-sm animate-fade-in-up'
+    : 'fixed bottom-4 left-3.5 right-3.5 sm:left-auto sm:right-6 sm:max-w-md z-50 rounded-xl px-4 py-3 text-sm font-medium border border-emerald-500/35 bg-emerald-50 dark:bg-emerald-950/90 text-emerald-700 dark:text-emerald-300 shadow-lg backdrop-blur-sm animate-fade-in-up';
   toast.classList.remove('hidden');
 
   if (toastTimer) clearTimeout(toastTimer);
@@ -683,10 +698,13 @@ function openQrModal(trackingNumber) {
   document.getElementById('qrModalDownload').setAttribute('download', `QR-${trackingNumber}.svg`);
   document.getElementById('qrModalOpenPublic').href = publicUrl;
   modal?.classList.remove('hidden');
+  modal?.classList.add('flex');
 }
 
 function closeQrModal() {
-  document.getElementById('qrModal')?.classList.add('hidden');
+  const modal = document.getElementById('qrModal');
+  modal?.classList.add('hidden');
+  modal?.classList.remove('flex');
 }
 
 function openVerifyForHash(txHash) {
@@ -919,6 +937,7 @@ function renderAnalyticsCharts(batches) {
 
   const statusCtx = document.getElementById('statusPipelineChart');
   if (statusCtx) {
+    const isNarrow = window.innerWidth < 640;
     if (statusChartInstance) statusChartInstance.destroy();
     statusChartInstance = new Chart(statusCtx, {
       type: 'doughnut',
@@ -935,9 +954,9 @@ function renderAnalyticsCharts(batches) {
       options: {
         responsive: true,
         maintainAspectRatio: false,
-        cutout: '65%',
+        cutout: '62%',
         plugins: {
-          legend: { position: 'right', labels: { color: textColor, boxWidth: 12, font: { size: 11 } } }
+          legend: { position: isNarrow ? 'bottom' : 'right', labels: { color: textColor, boxWidth: 10, padding: isNarrow ? 10 : 12, font: { size: 11 } } }
         }
       }
     });
@@ -1148,14 +1167,14 @@ function renderBatches(batches) {
     const itemsHtml = (batch.items || []).map((item) => {
       const loss = Number((Number(item.quantity_kg) - Number(item.verified_kg)).toFixed(2));
       return `
-        <div class="rounded-lg border bg-[var(--muted)]/50 p-3 flex justify-between items-center gap-2">
-          <div>
-            <p class="font-semibold text-sm">${escapeHtml(item.fruit_name)}</p>
+        <div class="rounded-lg border bg-[var(--muted)]/50 p-3 flex flex-col sm:flex-row sm:justify-between sm:items-center gap-1.5 min-w-0">
+          <div class="min-w-0">
+            <p class="font-semibold text-sm truncate">${escapeHtml(item.fruit_name)}</p>
             <p class="text-xs text-[var(--muted-foreground)]">Awal: ${escapeHtml(item.quantity_kg)} kg</p>
             ${loss > 0 ? `<p class="text-[11px] font-medium text-amber-600 dark:text-amber-400">Susut: -${loss} kg</p>` : ''}
           </div>
-          <div class="text-right">
-            <span class="inline-flex items-center rounded-full bg-emerald-500/10 px-2.5 py-0.5 text-xs font-medium text-emerald-600 dark:text-emerald-400">
+          <div class="sm:text-right shrink-0">
+            <span class="inline-flex items-center rounded-full bg-emerald-500/10 px-2.5 py-0.5 text-[11px] sm:text-xs font-medium text-emerald-600 dark:text-emerald-400">
               Terverifikasi: ${escapeHtml(item.verified_kg)} kg
             </span>
           </div>
@@ -1176,21 +1195,21 @@ function renderBatches(batches) {
 
     const telemetryListHtml = (batch.telemetry || []).length > 0
       ? batch.telemetry.slice(0, 4).map((t) => `
-          <div class="flex items-center justify-between rounded-lg border bg-[var(--muted)]/40 px-3 py-2 text-xs">
-            <div>
+          <div class="flex items-center justify-between gap-2 rounded-lg border bg-[var(--muted)]/40 px-3 py-2 text-xs">
+            <div class="min-w-0 flex-1">
               <span class="font-semibold">${escapeHtml(t.temperature_c)}°C &bull; ${escapeHtml(t.humidity_pct)}%</span>
-              <span class="text-[var(--muted-foreground)]"> · ${escapeHtml(t.location)} (${escapeHtml(t.sensor_id)})</span>
+              <span class="text-[var(--muted-foreground)] break-words"> · ${escapeHtml(t.location)} (${escapeHtml(t.sensor_id)})</span>
             </div>
-            <span class="font-semibold ${t.status === 'NORMAL' ? 'text-emerald-600 dark:text-emerald-400' : 'text-red-500'}">${escapeHtml(t.status)}</span>
+            <span class="shrink-0 font-semibold ${t.status === 'NORMAL' ? 'text-emerald-600 dark:text-emerald-400' : 'text-red-500'}">${escapeHtml(t.status)}</span>
           </div>
         `).join('')
       : '<p class="text-xs text-[var(--muted-foreground)]">Belum ada log suhu tercatat.</p>';
 
     const docsListHtml = (batch.documents || []).length > 0
       ? batch.documents.slice(0, 4).map((d) => `
-          <div class="rounded-lg border bg-[var(--muted)]/40 px-3 py-2 text-xs space-y-0.5">
-            <div class="flex items-center justify-between gap-2">
-              <span class="font-semibold truncate">${escapeHtml(d.doc_name)}</span>
+          <div class="rounded-lg border bg-[var(--muted)]/40 px-3 py-2 text-xs space-y-0.5 min-w-0">
+            <div class="flex flex-wrap items-center justify-between gap-1.5">
+              <span class="font-semibold break-words min-w-0">${escapeHtml(d.doc_name)}</span>
               <div class="flex items-center gap-1.5 shrink-0">
                 ${d.file_data ? `<button type="button" onclick="openDocPreviewModal(${batch.id}, ${d.id})" class="rounded bg-emerald-500/10 border border-emerald-500/30 px-1.5 py-0.5 text-[10px] font-semibold text-emerald-600 dark:text-emerald-400 hover:bg-emerald-500/20">Pratinjau</button>` : ''}
                 <span class="rounded bg-primary/10 px-1.5 py-0.5 text-[10px] font-semibold text-primary">${escapeHtml(d.doc_type)}</span>
@@ -1214,7 +1233,7 @@ function renderBatches(batches) {
       <div class="rounded-lg border bg-[var(--muted)]/50 p-3 text-xs font-mono break-all">
         <div class="flex flex-wrap justify-between items-center gap-2 font-sans font-semibold mb-1">
           <span class="text-primary">${escapeHtml(tx.action)}</span>
-          <div class="flex items-center gap-1.5">
+          <div class="flex flex-wrap items-center gap-1.5">
             <span class="text-[var(--muted-foreground)]">Block #${escapeHtml(tx.block_number)}</span>
             ${tx.explorer_url ? `<a href="${escapeHtml(tx.explorer_url)}" target="_blank" rel="noopener" class="rounded-md border border-primary/30 bg-primary/10 px-2 py-0.5 text-[11px] font-medium text-primary hover:bg-primary/20">Explorer</a>` : ''}
             <button type="button" onclick="openVerifyForHash('${escapeHtml(tx.tx_hash)}')"
@@ -1235,10 +1254,10 @@ function renderBatches(batches) {
     const actionButtons = renderRoleActions(batch);
 
     const card = document.createElement('div');
-    card.className = 'dropx-card p-6 space-y-5 animate-fade-in-up';
+    card.className = 'dropx-card min-w-0 p-4 sm:p-6 space-y-4 sm:space-y-5 animate-fade-in-up';
     card.innerHTML = `
       <div class="flex flex-wrap justify-between items-start gap-4 border-b pb-4">
-        <div>
+        <div class="min-w-0 flex-1">
           <div class="flex flex-wrap items-center gap-2">
             <h3 class="text-lg font-bold tracking-tight">${escapeHtml(batch.tracking_number)}</h3>
             <span class="inline-flex items-center rounded-full border px-2.5 py-0.5 text-xs font-semibold ${getStatusBadgeClass(batch.status)}">
@@ -1253,35 +1272,35 @@ function renderBatches(batches) {
             </span>
             ${telemetryBadge}
           </div>
-          <p class="text-xs text-[var(--muted-foreground)] mt-1.5">
+          <p class="text-xs text-[var(--muted-foreground)] mt-1.5 break-words">
             Asal: <b class="text-[var(--foreground)]">${escapeHtml(batch.plantation_name)}</b> → Gudang: <b class="text-[var(--foreground)]">${escapeHtml(batch.warehouse_name)}</b> → Tujuan: <b class="text-[var(--foreground)]">${escapeHtml(batch.supermarket_name)}</b>
           </p>
-          <p class="text-xs text-[var(--muted-foreground)] mt-1">
+          <p class="text-xs text-[var(--muted-foreground)] mt-1 break-words">
             Panen: ${escapeHtml(batch.harvest_date)} | Kondisi: ${escapeHtml(batch.condition_note)} | Lokasi Penyimpanan: <span class="font-medium text-emerald-600 dark:text-emerald-400">${escapeHtml(batch.storage_location)}</span>
           </p>
         </div>
-        <div class="flex flex-col items-end gap-2">
-          <div class="text-right">
-            <p class="text-2xl font-bold text-primary">${escapeHtml(batch.total_weight_kg)} kg</p>
+        <div class="flex flex-col items-start sm:items-end gap-2 w-full sm:w-auto">
+          <div class="sm:text-right">
+            <p class="text-xl sm:text-2xl font-bold text-primary">${escapeHtml(batch.total_weight_kg)} kg</p>
             <p class="text-[11px] font-mono text-[var(--muted-foreground)]">Doc Hash: ${escapeHtml((batch.offchain_hash || '').slice(0, 22))}...</p>
           </div>
-          <div class="flex flex-wrap gap-2">
+          <div class="flex flex-wrap gap-1.5 sm:gap-2">
             <button type="button" onclick="openQrModal('${escapeHtml(batch.tracking_number)}')"
-              class="inline-flex items-center gap-1.5 rounded-lg border bg-[var(--muted)] px-2.5 py-1 text-xs font-medium transition-colors hover:border-primary/40 hover:text-primary">
+              class="inline-flex items-center gap-1.5 rounded-lg border bg-[var(--muted)] px-2.5 py-1.5 sm:py-1 text-xs font-medium transition-colors hover:border-primary/40 hover:text-primary">
               QR Trace
             </button>
             <button type="button" onclick="setDashboardView('farmtofork', '${escapeHtml(batch.tracking_number)}')"
-              class="inline-flex items-center gap-1 rounded-lg border bg-[var(--muted)] px-2.5 py-1 text-xs font-medium transition-colors hover:border-primary/40 hover:text-primary">
+              class="inline-flex items-center gap-1 rounded-lg border bg-[var(--muted)] px-2.5 py-1.5 sm:py-1 text-xs font-medium transition-colors hover:border-primary/40 hover:text-primary">
               Farm-to-Fork
             </button>
             <a href="/track.html?batch=${encodeURIComponent(batch.tracking_number)}" target="_blank" rel="noopener"
               title="Buka di halaman publik terpisah"
-              class="inline-flex items-center gap-1 rounded-lg border bg-[var(--muted)] px-2.5 py-1 text-xs font-medium transition-colors hover:border-primary/40 hover:text-primary">
+              class="inline-flex items-center gap-1 rounded-lg border bg-[var(--muted)] px-2.5 py-1.5 sm:py-1 text-xs font-medium transition-colors hover:border-primary/40 hover:text-primary">
               Publik &nearr;
             </a>
             <button type="button" onclick="printBatchReport('${escapeHtml(batch.tracking_number)}')"
               title="Cetak Waybill / Sertifikat"
-              class="inline-flex items-center gap-1 rounded-lg border bg-[var(--muted)] px-2.5 py-1 text-xs font-medium transition-colors hover:border-primary/40 hover:text-primary">
+              class="inline-flex items-center gap-1 rounded-lg border bg-[var(--muted)] px-2.5 py-1.5 sm:py-1 text-xs font-medium transition-colors hover:border-primary/40 hover:text-primary">
               Cetak
             </button>
           </div>
@@ -1293,7 +1312,7 @@ function renderBatches(batches) {
         <h4 class="text-[11px] uppercase tracking-wider text-[var(--muted-foreground)] font-semibold mb-2.5">
           Komposisi Buah (${(batch.items || []).length} Jenis · Terverifikasi ${escapeHtml(batch.total_verified_kg)} kg${batch.shrinkage_kg > 0 ? ` · Susut ${escapeHtml(batch.shrinkage_kg)} kg` : ''})
         </h4>
-        <div class="grid grid-cols-2 md:grid-cols-4 gap-3">${itemsHtml}</div>
+        <div class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-2.5 sm:gap-3">${itemsHtml}</div>
       </div>
 
       <!-- Panel Aksi Organisasi -->
@@ -1301,28 +1320,28 @@ function renderBatches(batches) {
 
       <!-- Cold Chain IoT & Dokumen Proof -->
       <div class="grid md:grid-cols-2 gap-4">
-        <div class="rounded-xl border bg-[var(--muted)]/25 p-4 space-y-3">
-          <div class="flex items-center justify-between gap-2">
+        <div class="rounded-xl border bg-[var(--muted)]/25 p-3.5 sm:p-4 space-y-3 min-w-0">
+          <div class="flex flex-wrap items-center justify-between gap-2">
             <h4 class="text-xs font-semibold uppercase tracking-wider text-[var(--muted-foreground)]">Monitoring Cold Chain (IoT)</h4>
             <button type="button" onclick="toggleSectionEl('telForm_${batch.id}')"
               class="rounded-md border bg-[var(--card)] px-2.5 py-1 text-[11px] font-medium hover:border-primary/40 hover:text-primary">
               + Catat Suhu
             </button>
           </div>
-          <form id="telForm_${batch.id}" onsubmit="submitTelemetry(event, ${batch.id})" class="hidden grid grid-cols-2 gap-2 rounded-lg border bg-[var(--card)] p-3">
-            <input type="number" step="0.1" id="telTemp_${batch.id}" value="4.5" required placeholder="Suhu °C" class="dropx-input h-8 px-2 text-xs">
-            <input type="number" step="0.1" id="telHum_${batch.id}" value="85" required placeholder="Kelembapan %" class="dropx-input h-8 px-2 text-xs">
-            <input type="text" id="telLoc_${batch.id}" value="${escapeHtml(user?.org_name || 'Cold Storage')}" required placeholder="Lokasi" class="dropx-input h-8 px-2 text-xs">
-            <input type="text" id="telSensor_${batch.id}" value="IOT-TH-01" required placeholder="Sensor ID" class="dropx-input h-8 px-2 text-xs">
-            <button type="submit" id="telBtn_${batch.id}" class="col-span-2 h-8 rounded-lg bg-primary text-xs font-medium text-white hover:bg-primary-600">
+          <form id="telForm_${batch.id}" onsubmit="submitTelemetry(event, ${batch.id})" class="hidden grid grid-cols-1 sm:grid-cols-2 gap-2 rounded-lg border bg-[var(--card)] p-3">
+            <input type="number" step="0.1" id="telTemp_${batch.id}" value="4.5" required placeholder="Suhu °C" class="dropx-input h-9 sm:h-8 px-2 text-xs">
+            <input type="number" step="0.1" id="telHum_${batch.id}" value="85" required placeholder="Kelembapan %" class="dropx-input h-9 sm:h-8 px-2 text-xs">
+            <input type="text" id="telLoc_${batch.id}" value="${escapeHtml(user?.org_name || 'Cold Storage')}" required placeholder="Lokasi" class="dropx-input h-9 sm:h-8 px-2 text-xs">
+            <input type="text" id="telSensor_${batch.id}" value="IOT-TH-01" required placeholder="Sensor ID" class="dropx-input h-9 sm:h-8 px-2 text-xs">
+            <button type="submit" id="telBtn_${batch.id}" class="sm:col-span-2 h-9 sm:h-8 rounded-lg bg-primary text-xs font-medium text-white hover:bg-primary-600">
               Simpan Log Sensor
             </button>
           </form>
           <div class="space-y-1.5">${telemetryListHtml}</div>
         </div>
 
-        <div class="rounded-xl border bg-[var(--muted)]/25 p-4 space-y-3">
-          <div class="flex items-center justify-between gap-2">
+        <div class="rounded-xl border bg-[var(--muted)]/25 p-3.5 sm:p-4 space-y-3 min-w-0">
+          <div class="flex flex-wrap items-center justify-between gap-2">
             <h4 class="text-xs font-semibold uppercase tracking-wider text-[var(--muted-foreground)]">Lampiran Sertifikat &amp; Foto</h4>
             <button type="button" onclick="toggleSectionEl('docForm_${batch.id}')"
               class="rounded-md border bg-[var(--card)] px-2.5 py-1 text-[11px] font-medium hover:border-primary/40 hover:text-primary">
@@ -1330,17 +1349,17 @@ function renderBatches(batches) {
             </button>
           </div>
           <form id="docForm_${batch.id}" onsubmit="submitDocument(event, ${batch.id})" class="hidden space-y-2 rounded-lg border bg-[var(--card)] p-3">
-            <div class="grid grid-cols-2 gap-2">
-              <select id="docType_${batch.id}" class="dropx-input h-8 px-2 text-xs">
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+              <select id="docType_${batch.id}" class="dropx-input h-9 sm:h-8 px-2 text-xs">
                 <option value="Surat Jalan">Surat Jalan</option>
                 <option value="Sertifikat Mutu/Organik">Sertifikat Mutu/Organik</option>
                 <option value="Foto Kondisi">Foto Kondisi</option>
               </select>
-              <input type="text" id="docName_${batch.id}" placeholder="Nama Dokumen / Foto" class="dropx-input h-8 px-2 text-xs">
+              <input type="text" id="docName_${batch.id}" placeholder="Nama Dokumen / Foto" class="dropx-input h-9 sm:h-8 px-2 text-xs">
             </div>
             <input type="file" id="docFile_${batch.id}" class="block w-full text-[11px] text-[var(--muted-foreground)]">
-            <input type="text" id="docNotes_${batch.id}" placeholder="Catatan singkat (opsional)" class="dropx-input h-8 px-2 text-xs">
-            <button type="submit" id="docBtn_${batch.id}" class="w-full h-8 rounded-lg bg-primary text-xs font-medium text-white hover:bg-primary-600">
+            <input type="text" id="docNotes_${batch.id}" placeholder="Catatan singkat (opsional)" class="dropx-input h-9 sm:h-8 px-2 text-xs">
+            <button type="submit" id="docBtn_${batch.id}" class="w-full h-9 sm:h-8 rounded-lg bg-primary text-xs font-medium text-white hover:bg-primary-600">
               Catat ke Ledger
             </button>
           </form>
@@ -1349,14 +1368,14 @@ function renderBatches(batches) {
       </div>
 
       <!-- Riwayat & Blockchain -->
-      <div class="grid md:grid-cols-2 gap-6 pt-2">
-        <div>
+      <div class="grid md:grid-cols-2 gap-5 sm:gap-6 pt-2">
+        <div class="min-w-0">
           <h4 class="text-[11px] uppercase tracking-wider text-[var(--muted-foreground)] font-semibold mb-3">Riwayat Tracking Distribusi</h4>
           <div class="space-y-3 pl-1">${historyHtml}</div>
         </div>
-        <div>
+        <div class="min-w-0">
           <h4 class="text-[11px] uppercase tracking-wider text-[var(--muted-foreground)] font-semibold mb-3">Bukti Transaksi Blockchain</h4>
-          <div class="space-y-2 max-h-60 overflow-y-auto pr-1">${txHtml}</div>
+          <div class="space-y-2 max-h-60 overflow-y-auto smooth-scroll-touch pr-1">${txHtml}</div>
         </div>
       </div>
     `;
@@ -2085,7 +2104,12 @@ function renderDashboardRouteMap(batches) {
     dashboardMapInstance = null;
   }
 
-  const map = L.map(container, { scrollWheelZoom: false }).setView([-6.8, 107.6], 7);
+  const isMobileMap = L.Browser.mobile || window.innerWidth < 768;
+  const map = L.map(container, {
+    scrollWheelZoom: false,
+    dragging: !isMobileMap,
+    tap: false
+  }).setView([-6.8, 107.6], 7);
   L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
     maxZoom: 18,
     attribution: '&copy; OpenStreetMap'
@@ -2147,7 +2171,12 @@ function renderFtfRouteMap(batch) {
     (c) => Number.isFinite(Number(c.lat)) && Number.isFinite(Number(c.lng))
   );
   const center = coords.length > 0 ? [Number(coords[0].lat), Number(coords[0].lng)] : [-6.9, 107.6];
-  const map = L.map(container, { scrollWheelZoom: false }).setView(center, 8);
+  const isMobileMap = L.Browser.mobile || window.innerWidth < 768;
+  const map = L.map(container, {
+    scrollWheelZoom: false,
+    dragging: !isMobileMap,
+    tap: false
+  }).setView(center, 8);
   L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
     maxZoom: 18,
     attribution: '&copy; OpenStreetMap'
@@ -2179,12 +2208,28 @@ function renderFtfRouteMap(batch) {
   setTimeout(() => map.invalidateSize(), 200);
 }
 
+let activeDocBlobUrl = null;
+
+function docDataUrlToBlobUrl(dataUrl) {
+  const [header, b64] = String(dataUrl).split(',');
+  const mime = header?.match(/:(.*?);/)?.[1] || 'application/pdf';
+  const bin = atob(b64 || '');
+  const len = bin.length;
+  const bytes = new Uint8Array(len);
+  for (let i = 0; i < len; i++) bytes[i] = bin.charCodeAt(i);
+  return URL.createObjectURL(new Blob([bytes], { type: mime }));
+}
+
 function openDocPreviewModal(batchId, docId) {
   const batch = allBatches.find((b) => Number(b.id) === Number(batchId));
   const doc = (batch?.documents || []).find((d) => Number(d.id) === Number(docId));
   if (!doc || !doc.file_data) {
     showToast('Pratinjau file tidak tersedia untuk dokumen ini.', true);
     return;
+  }
+  if (activeDocBlobUrl) {
+    URL.revokeObjectURL(activeDocBlobUrl);
+    activeDocBlobUrl = null;
   }
 
   const modal = document.getElementById('docPreviewModal');
@@ -2202,12 +2247,29 @@ function openDocPreviewModal(batchId, docId) {
     const img = document.createElement('img');
     img.src = doc.file_data;
     img.alt = doc.doc_name;
-    img.className = 'max-h-[68vh] mx-auto rounded-xl border object-contain';
+    img.className = 'max-h-[62dvh] mx-auto rounded-xl border object-contain';
     bodyEl.appendChild(img);
   } else if (isPdf) {
+    activeDocBlobUrl = docDataUrlToBlobUrl(doc.file_data);
+    const linkBar = document.createElement('div');
+    linkBar.className = 'w-full flex flex-wrap items-center justify-between gap-2 rounded-xl border bg-[var(--muted)]/50 p-3 text-xs';
+    const hint = document.createElement('span');
+    hint.className = 'text-[var(--muted-foreground)]';
+    hint.textContent = 'Pratinjau PDF (jika layar kosong di browser HP, klik Buka PDF).';
+    const dlBtn = document.createElement('a');
+    dlBtn.href = activeDocBlobUrl;
+    dlBtn.target = '_blank';
+    dlBtn.rel = 'noopener';
+    dlBtn.download = doc.doc_name || 'dokumen.pdf';
+    dlBtn.className = 'rounded-lg bg-primary px-3 py-1.5 font-semibold text-white hover:bg-primary-600';
+    dlBtn.textContent = 'Buka / Unduh PDF';
+    linkBar.appendChild(hint);
+    linkBar.appendChild(dlBtn);
+    bodyEl.appendChild(linkBar);
+
     const frame = document.createElement('iframe');
-    frame.src = doc.file_data;
-    frame.className = 'w-full h-[68vh] rounded-xl border bg-white';
+    frame.src = activeDocBlobUrl;
+    frame.className = 'w-full h-[54dvh] sm:h-[60vh] rounded-xl border bg-white';
     bodyEl.appendChild(frame);
   } else {
     const p = document.createElement('p');
@@ -2217,7 +2279,7 @@ function openDocPreviewModal(batchId, docId) {
   }
 
   const meta = document.createElement('div');
-  meta.className = 'mt-3 text-xs text-[var(--muted-foreground)] font-mono break-all';
+  meta.className = 'w-full text-xs text-[var(--muted-foreground)] font-mono break-all text-center';
   meta.textContent = `SHA-256: ${doc.file_hash} | Diunggah oleh ${doc.uploaded_by}`;
   bodyEl.appendChild(meta);
 
@@ -2230,6 +2292,10 @@ function closeDocPreviewModal() {
   if (modal) {
     modal.classList.add('hidden');
     modal.classList.remove('flex');
+  }
+  if (activeDocBlobUrl) {
+    URL.revokeObjectURL(activeDocBlobUrl);
+    activeDocBlobUrl = null;
   }
 }
 
@@ -2308,6 +2374,21 @@ function printBatchReport(trackingNumber) {
   win.document.write(html);
   win.document.close();
 }
+
+let lastWindowIsNarrow = window.innerWidth < 640;
+let uiResizeTimer = null;
+window.addEventListener('resize', () => {
+  clearTimeout(uiResizeTimer);
+  uiResizeTimer = setTimeout(() => {
+    dashboardMapInstance?.invalidateSize?.();
+    ftfMapInstance?.invalidateSize?.();
+    const nowNarrow = window.innerWidth < 640;
+    if (nowNarrow !== lastWindowIsNarrow) {
+      lastWindowIsNarrow = nowNarrow;
+      renderAnalyticsCharts(allBatches);
+    }
+  }, 180);
+});
 
 if (token && user) {
   loadNetworkInfoAndOrganizations();

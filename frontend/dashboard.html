@@ -29,10 +29,10 @@
   </script>
   <link rel="stylesheet" href="/styles.css">
 </head>
-<body class="antialiased">
-  <div class="flex h-screen overflow-hidden">
+<body class="overflow-x-hidden antialiased">
+  <div class="flex h-screen h-[100dvh] overflow-hidden">
     <!-- Mobile Sidebar Backdrop -->
-    <div id="sidebarBackdrop" onclick="setMobileSidebar(false)" class="fixed inset-0 z-40 hidden bg-black/40 lg:hidden" aria-hidden="true"></div>
+    <div id="sidebarBackdrop" onclick="setMobileSidebar(false)" class="fixed inset-0 z-40 hidden bg-black/50 backdrop-blur-sm lg:hidden" aria-hidden="true"></div>
 
     <!-- DropX Sidebar -->
     <aside id="appSidebar" class="dropx-sidebar fixed inset-y-0 left-0 z-50 flex w-[252px] -translate-x-full flex-col border-r transition-all duration-200 lg:relative lg:z-auto lg:translate-x-0">
@@ -129,75 +129,75 @@
     </aside>
 
     <!-- Main Workspace Column -->
-    <div class="flex flex-1 flex-col overflow-hidden">
+    <div class="flex flex-1 min-w-0 flex-col overflow-hidden">
       <!-- Sticky Top Header -->
-      <header class="dropx-header sticky top-0 z-30 border-b px-4 backdrop-blur lg:px-5">
-        <div class="flex h-[68px] items-center gap-3">
+      <header class="dropx-header sticky top-0 z-30 border-b px-3 sm:px-4 backdrop-blur lg:px-5">
+        <div class="flex h-[60px] sm:h-[68px] items-center gap-1.5 sm:gap-3">
           <button type="button" onclick="setMobileSidebar(true)" aria-label="Buka sidebar"
-            class="flex h-9 w-9 items-center justify-center rounded-lg border bg-[var(--background)] text-[var(--muted-foreground)] shadow-sm transition-colors hover:border-primary/40 hover:text-primary lg:hidden">
+            class="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border bg-[var(--background)] text-[var(--muted-foreground)] shadow-sm transition-colors hover:border-primary/40 hover:text-primary lg:hidden">
             <svg class="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="4" x2="20" y1="12" y2="12"/><line x1="4" x2="20" y1="6" y2="6"/><line x1="4" x2="20" y1="18" y2="18"/></svg>
           </button>
 
           <button type="button" onclick="toggleCollapseSidebar()" aria-label="Toggle sidebar"
-            class="hidden h-9 w-9 items-center justify-center rounded-lg border bg-[var(--background)] text-[var(--muted-foreground)] shadow-sm transition-colors hover:border-primary/40 hover:text-primary lg:flex">
+            class="hidden h-9 w-9 shrink-0 items-center justify-center rounded-lg border bg-[var(--background)] text-[var(--muted-foreground)] shadow-sm transition-colors hover:border-primary/40 hover:text-primary lg:flex">
             <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="18" height="18" x="3" y="3" rx="2"/><path d="M9 3v18"/></svg>
           </button>
 
           <!-- Search Filter -->
-          <div class="flex-1">
-            <div class="flex h-10 max-w-xl items-center gap-2 rounded-xl border bg-[var(--background)] px-3 shadow-sm transition-colors focus-within:border-primary/50 focus-within:ring-2 focus-within:ring-primary/15">
+          <div class="flex-1 min-w-0">
+            <div class="flex h-9 sm:h-10 max-w-xl items-center gap-2 rounded-xl border bg-[var(--background)] px-2.5 sm:px-3 shadow-sm transition-colors focus-within:border-primary/50 focus-within:ring-2 focus-within:ring-primary/15">
               <svg class="h-4 w-4 shrink-0 text-[var(--muted-foreground)]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
-              <input id="batchSearchInput" type="text" placeholder="Cari nomor batch, status, atau lokasi..."
-                class="flex-1 bg-transparent text-sm outline-none placeholder:text-[var(--muted-foreground)]">
-              <kbd class="hidden rounded-md border bg-[var(--muted)] px-1.5 py-0.5 text-[11px] font-semibold text-[var(--muted-foreground)] sm:inline">
+              <input id="batchSearchInput" type="text" placeholder="Cari batch, status, lokasi..."
+                class="w-full min-w-0 flex-1 bg-transparent text-sm outline-none placeholder:text-[var(--muted-foreground)]">
+              <kbd class="hidden rounded-md border bg-[var(--muted)] px-1.5 py-0.5 text-[11px] font-semibold text-[var(--muted-foreground)] sm:inline shrink-0">
                 Ctrl K
               </kbd>
             </div>
           </div>
 
           <!-- Header Actions -->
-          <div class="flex items-center gap-2">
+          <div class="flex shrink-0 items-center gap-1.5 sm:gap-2">
             <button type="button" onclick="toggleFullscreen()" aria-label="Toggle fullscreen"
               class="hidden h-9 w-9 items-center justify-center rounded-lg border bg-[var(--background)] text-[var(--muted-foreground)] shadow-sm transition-colors hover:border-primary/40 hover:text-primary md:flex">
               <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 3 21 3 21 9"/><polyline points="9 21 3 21 3 15"/><line x1="21" x2="14" y1="3" y2="10"/><line x1="3" x2="10" y1="21" y2="14"/></svg>
             </button>
 
             <button type="button" onclick="toggleTheme()" aria-label="Toggle theme"
-              class="flex h-9 w-9 items-center justify-center rounded-lg border bg-[var(--background)] text-[var(--muted-foreground)] shadow-sm transition-colors hover:border-primary/40 hover:text-primary">
+              class="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border bg-[var(--background)] text-[var(--muted-foreground)] shadow-sm transition-colors hover:border-primary/40 hover:text-primary">
               <svg class="hidden h-4 w-4 dark:block" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2"/><path d="M12 20v2"/><path d="m4.93 4.93 1.41 1.41"/><path d="m17.66 17.66 1.41 1.41"/><path d="M2 12h2"/><path d="M20 12h2"/><path d="m6.34 17.66-1.41 1.41"/><path d="m19.07 4.93-1.41 1.41"/></svg>
               <svg class="h-4 w-4 dark:hidden" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/></svg>
             </button>
 
             <button type="button" onclick="loadBatches()" aria-label="Muat ulang data"
-              class="flex h-9 items-center gap-1.5 rounded-lg border bg-[var(--background)] px-2.5 text-xs font-medium text-[var(--muted-foreground)] shadow-sm transition-colors hover:border-primary/40 hover:text-primary">
-              <svg class="h-3.5 w-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 1 1-9-9c2.52 0 4.93 1 6.74 2.74L21 8"/><path d="M21 3v5h-5"/></svg>
+              class="flex h-9 shrink-0 items-center gap-1.5 rounded-lg border bg-[var(--background)] px-2.5 text-xs font-medium text-[var(--muted-foreground)] shadow-sm transition-colors hover:border-primary/40 hover:text-primary">
+              <svg class="h-3.5 w-3.5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 1 1-9-9c2.52 0 4.93 1 6.74 2.74L21 8"/><path d="M21 3v5h-5"/></svg>
               <span class="hidden sm:inline">Muat Ulang</span>
             </button>
 
             <!-- Notification Bell -->
             <div class="relative">
               <button type="button" id="notifBtn" onclick="toggleNotifications()" aria-label="Notifikasi"
-                class="relative flex h-9 w-9 items-center justify-center rounded-lg border bg-[var(--background)] text-[var(--muted-foreground)] shadow-sm transition-colors hover:border-primary/40 hover:text-primary">
+                class="relative flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border bg-[var(--background)] text-[var(--muted-foreground)] shadow-sm transition-colors hover:border-primary/40 hover:text-primary">
                 <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/></svg>
                 <span id="notifDot" class="hidden absolute right-2 top-2 h-2 w-2 rounded-full bg-red-500"></span>
               </button>
 
-              <div id="notifDropdown" class="dropx-dropdown hidden absolute right-0 mt-2 w-80 p-3 z-50 space-y-2.5">
+              <div id="notifDropdown" class="dropx-dropdown hidden fixed left-3 right-3 top-[68px] w-auto sm:absolute sm:left-auto sm:right-0 sm:top-auto sm:mt-2 sm:w-80 p-3 z-50 space-y-2.5">
                 <div class="flex items-center justify-between border-b pb-2">
                   <span class="text-xs font-bold">Notifikasi Supply Chain</span>
                   <button type="button" onclick="markNotificationsRead()" class="text-[11px] font-medium text-primary hover:underline">
                     Tandai Dibaca
                   </button>
                 </div>
-                <div id="notifList" class="max-h-64 overflow-y-auto space-y-2 text-xs"></div>
+                <div id="notifList" class="max-h-64 overflow-y-auto smooth-scroll-touch space-y-2 text-xs"></div>
               </div>
             </div>
 
             <!-- User Menu Pill -->
-            <div class="relative ml-1">
+            <div class="relative">
               <button type="button" onclick="toggleUserMenu()" id="userMenuBtn"
                 class="flex h-9 items-center gap-2 rounded-xl border bg-[var(--background)] px-1.5 shadow-sm transition-colors hover:border-primary/40 sm:px-2.5">
-                <span id="userAvatarInitials" class="flex h-7 w-7 items-center justify-center rounded-lg bg-gradient-to-br from-indigo-500 to-teal-500 text-[11px] font-bold text-white">
+                <span id="userAvatarInitials" class="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-gradient-to-br from-indigo-500 to-teal-500 text-[11px] font-bold text-white">
                   CT
                 </span>
                 <span class="hidden text-left md:block">
@@ -210,7 +210,7 @@
                 <svg class="hidden h-3.5 w-3.5 text-[var(--muted-foreground)] sm:block" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg>
               </button>
 
-              <div id="userMenuDropdown" class="dropx-dropdown hidden absolute right-0 mt-2 w-60 p-1.5 z-50">
+              <div id="userMenuDropdown" class="dropx-dropdown hidden absolute right-0 mt-2 w-60 max-w-[calc(100vw-1.5rem)] p-1.5 z-50">
                 <div class="border-b px-2.5 pb-2 pt-1.5">
                   <p id="dropdownOrgName" class="truncate text-sm font-semibold"></p>
                   <p id="dropdownWallet" class="truncate font-mono text-[11px] text-[var(--muted-foreground)]"></p>
@@ -238,20 +238,20 @@
       </header>
 
       <!-- Scrollable Main Content -->
-      <main id="mainScrollArea" class="relative flex flex-1 flex-col overflow-y-auto scroll-smooth p-4 lg:p-6">
-        <div class="flex-1 space-y-5">
+      <main id="mainScrollArea" class="relative flex flex-1 flex-col overflow-y-auto overflow-x-hidden smooth-scroll-touch scroll-smooth p-3.5 sm:p-4 lg:p-6">
+        <div class="flex-1 min-w-0 space-y-5">
         <!-- Page Header -->
         <div id="pageHeaderSection" class="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between animate-fade-in-up">
-          <div>
-            <nav class="flex items-center gap-1.5 text-xs text-[var(--muted-foreground)]" aria-label="Breadcrumb">
+          <div class="min-w-0">
+            <nav class="flex flex-wrap items-center gap-1.5 text-xs text-[var(--muted-foreground)]" aria-label="Breadcrumb">
               <span>Home</span>
               <span>/</span>
               <span>Supply Chain</span>
               <span>/</span>
               <span id="pageBreadcrumbCurrent" class="font-medium text-[var(--foreground)]">Dashboard</span>
             </nav>
-            <h2 id="pageTitle" class="mt-1 text-xl font-semibold tracking-tight">Monitoring Distribusi Buah &amp; Ledger</h2>
-            <p id="pageSubtitle" class="mt-0.5 text-sm text-[var(--muted-foreground)]">
+            <h2 id="pageTitle" class="mt-1 text-lg sm:text-xl font-semibold tracking-tight">Monitoring Distribusi Buah &amp; Ledger</h2>
+            <p id="pageSubtitle" class="mt-0.5 text-xs sm:text-sm text-[var(--muted-foreground)]">
               Pantau batch pengiriman hasil panen dari Perkebunan hingga Supermarket secara transparan.
             </p>
           </div>
@@ -322,75 +322,75 @@
           </div>
 
           <!-- 2 DropX Analytics Charts -->
-          <div class="grid gap-6 lg:grid-cols-2">
-            <div class="dropx-card p-5">
-              <div class="mb-3 flex items-center justify-between">
+          <div class="grid gap-4 sm:gap-6 lg:grid-cols-2">
+            <div class="dropx-card min-w-0 p-4 sm:p-5">
+              <div class="mb-3 flex items-center justify-between gap-2">
                 <h3 class="text-sm font-semibold">Volume Komoditas Buah (Awal vs Terverifikasi)</h3>
-                <span class="text-[11px] text-[var(--muted-foreground)]">Kilogram (kg)</span>
+                <span class="shrink-0 text-[11px] text-[var(--muted-foreground)]">Kilogram (kg)</span>
               </div>
               <div class="h-52">
                 <canvas id="fruitVolumeChart"></canvas>
               </div>
             </div>
 
-            <div class="dropx-card p-5">
-              <div class="mb-3 flex items-center justify-between">
+            <div class="dropx-card min-w-0 p-4 sm:p-5">
+              <div class="mb-3 flex items-center justify-between gap-2">
                 <h3 class="text-sm font-semibold">Distribusi Status Supply Chain</h3>
-                <span class="text-[11px] text-[var(--muted-foreground)]">Batch Pipeline</span>
+                <span class="shrink-0 text-[11px] text-[var(--muted-foreground)]">Batch Pipeline</span>
               </div>
-              <div class="h-52">
+              <div class="h-56 sm:h-52">
                 <canvas id="statusPipelineChart"></canvas>
               </div>
             </div>
           </div>
 
           <!-- Peta Rute Supply Chain (Leaflet) -->
-          <div class="dropx-card p-5 space-y-3">
+          <div class="dropx-card min-w-0 p-4 sm:p-5 space-y-3">
             <div class="flex flex-wrap items-center justify-between gap-2">
-              <div>
+              <div class="min-w-0">
                 <h3 class="text-sm font-semibold">Peta Rute Distribusi Nasional</h3>
                 <p class="text-xs text-[var(--muted-foreground)]">Visualisasi koordinat Perkebunan &rarr; Gudang &rarr; Supermarket dari batch aktif.</p>
               </div>
               <span class="rounded-full bg-primary/10 px-2.5 py-0.5 text-[11px] font-semibold text-primary">OpenStreetMap Live</span>
             </div>
-            <div id="dashboardRouteMap" class="h-64 w-full rounded-xl border z-0"></div>
+            <div id="dashboardRouteMap" class="h-56 sm:h-64 w-full rounded-xl border z-0"></div>
           </div>
         </section>
 
-        <!-- Notifikasi Status -->
-        <div id="statusToast" class="hidden rounded-xl px-4 py-3 text-sm font-medium border"></div>
+        <!-- Notifikasi Status (Mengambang agar selalu terlihat saat scroll di HP) -->
+        <div id="statusToast" class="hidden fixed bottom-4 left-3.5 right-3.5 sm:left-auto sm:right-6 sm:max-w-md z-50 rounded-xl px-4 py-3 text-sm font-medium border shadow-lg backdrop-blur-sm"></div>
 
         <!-- Panel Aksi Khusus Role Perkebunan -->
         <section id="plantationCreatePanel" class="dropx-card hidden overflow-hidden">
-          <div class="border-b px-6 py-4 flex items-center justify-between">
-            <div>
+          <div class="border-b px-4 sm:px-6 py-4 flex flex-wrap items-center justify-between gap-2">
+            <div class="min-w-0">
               <h3 class="text-base font-semibold">+ Buat Batch Pengiriman Baru (Buah Campuran)</h3>
               <p class="text-xs text-[var(--muted-foreground)]">Catat batch panen baru, tujuan organisasi, dan komposisi buah ke ledger blockchain.</p>
             </div>
-            <span class="rounded-full bg-primary/10 px-2.5 py-0.5 text-xs font-medium text-primary">Khusus Perkebunan</span>
+            <span class="rounded-full bg-primary/10 px-2.5 py-0.5 text-xs font-medium text-primary shrink-0">Khusus Perkebunan</span>
           </div>
-          <form id="createBatchForm" class="p-6 grid md:grid-cols-3 gap-4">
-            <div class="space-y-1.5">
+          <form id="createBatchForm" class="p-4 sm:p-6 grid md:grid-cols-3 gap-4">
+            <div class="space-y-1.5 min-w-0">
               <label for="newTrackingNumber" class="block text-xs font-medium text-[var(--muted-foreground)]">Nomor Batch</label>
               <input type="text" id="newTrackingNumber" value="CT-2026-002" required class="dropx-input h-9 px-3 py-1">
             </div>
-            <div class="space-y-1.5">
+            <div class="space-y-1.5 min-w-0">
               <label for="newHarvestDate" class="block text-xs font-medium text-[var(--muted-foreground)]">Tanggal Panen</label>
               <input type="date" id="newHarvestDate" value="2026-11-24" required class="dropx-input h-9 px-3 py-1">
             </div>
-            <div class="space-y-1.5">
+            <div class="space-y-1.5 min-w-0">
               <label for="newCondition" class="block text-xs font-medium text-[var(--muted-foreground)]">Kondisi &amp; Kemasan</label>
               <input type="text" id="newCondition" value="Segar, Grade A, Crate Plastik" required class="dropx-input h-9 px-3 py-1">
             </div>
 
-            <div class="md:col-span-3 grid sm:grid-cols-2 gap-4">
-              <div class="space-y-1.5">
+            <div class="md:col-span-3 min-w-0 grid sm:grid-cols-2 gap-4">
+              <div class="space-y-1.5 min-w-0">
                 <label for="targetWarehouseSelect" class="block text-xs font-medium text-[var(--muted-foreground)]">Gudang Tujuan</label>
                 <select id="targetWarehouseSelect" class="dropx-input h-9 px-3 py-1">
                   <option value="Gudang Distribusi B">Gudang Distribusi B</option>
                 </select>
               </div>
-              <div class="space-y-1.5">
+              <div class="space-y-1.5 min-w-0">
                 <label for="targetSupermarketSelect" class="block text-xs font-medium text-[var(--muted-foreground)]">Supermarket Tujuan</label>
                 <select id="targetSupermarketSelect" class="dropx-input h-9 px-3 py-1">
                   <option value="Supermarket C">Supermarket C</option>
@@ -398,16 +398,16 @@
               </div>
             </div>
 
-            <div class="md:col-span-3 space-y-3 rounded-xl border bg-[var(--muted)]/50 p-4">
+            <div class="md:col-span-3 min-w-0 space-y-3 rounded-xl border bg-[var(--muted)]/50 p-3.5 sm:p-4">
               <div class="flex flex-wrap items-center justify-between gap-2">
-                <div>
+                <div class="min-w-0">
                   <p class="text-xs font-semibold">Daftar Barang / Komoditas yang Dicatat ke Blockchain</p>
                   <p class="text-[11px] text-[var(--muted-foreground)]">Ubah nama barang atau klik <b>+ Tambah Barang</b> untuk mencatat produk pertanian apa saja.</p>
                 </div>
                 <div class="flex items-center gap-3">
                   <span id="createBatchTotalWeight" class="text-xs font-semibold text-primary">Total: 300 kg</span>
                   <button type="button" onclick="addBatchItemRow()"
-                    class="rounded-lg border border-primary/30 bg-primary/10 px-3 py-1.5 text-xs font-semibold text-primary transition-colors hover:bg-primary/20">
+                    class="rounded-lg border border-primary/30 bg-primary/10 px-3 py-1.5 text-xs font-semibold text-primary transition-colors hover:bg-primary/20 whitespace-nowrap">
                     + Tambah Barang
                   </button>
                 </div>
@@ -417,7 +417,7 @@
 
             <div class="md:col-span-3 flex justify-end">
               <button id="createBatchBtn" type="submit"
-                class="flex h-9 items-center gap-2 rounded-lg bg-primary px-5 text-sm font-medium text-white shadow-sm transition-colors hover:bg-primary-600 disabled:opacity-60">
+                class="flex h-10 sm:h-9 w-full sm:w-auto items-center justify-center gap-2 rounded-lg bg-primary px-5 text-sm font-medium text-white shadow-sm transition-colors hover:bg-primary-600 disabled:opacity-60">
                 Simpan &amp; Catat ke Blockchain
               </button>
             </div>
@@ -435,11 +435,11 @@
               <!-- Multi-Org Scope Filter -->
               <div class="inline-flex rounded-lg border bg-[var(--muted)] p-0.5 text-xs font-medium">
                 <button type="button" id="scopeAll" onclick="setBatchScope('all')"
-                  class="rounded-md bg-[var(--card)] px-2.5 py-1 shadow-sm text-[var(--foreground)] transition-all">
+                  class="rounded-md bg-[var(--card)] px-2.5 py-1 shadow-sm text-[var(--foreground)] transition-all whitespace-nowrap">
                   Semua Jaringan
                 </button>
                 <button type="button" id="scopeMine" onclick="setBatchScope('mine')"
-                  class="rounded-md px-2.5 py-1 text-[var(--muted-foreground)] transition-all hover:text-[var(--foreground)]">
+                  class="rounded-md px-2.5 py-1 text-[var(--muted-foreground)] transition-all hover:text-[var(--foreground)] whitespace-nowrap">
                   Batch Saya
                 </button>
               </div>
@@ -447,43 +447,43 @@
               <!-- Status Filter -->
               <div class="inline-flex rounded-lg border bg-[var(--muted)] p-0.5 text-xs font-medium">
                 <button type="button" id="filterAll" onclick="setStatusFilter('all')"
-                  class="rounded-md bg-[var(--card)] px-2.5 py-1 shadow-sm text-[var(--foreground)] transition-all">
+                  class="rounded-md bg-[var(--card)] px-2.5 py-1 shadow-sm text-[var(--foreground)] transition-all whitespace-nowrap">
                   Semua
                 </button>
                 <button type="button" id="filterActive" onclick="setStatusFilter('active')"
-                  class="rounded-md px-2.5 py-1 text-[var(--muted-foreground)] transition-all hover:text-[var(--foreground)]">
+                  class="rounded-md px-2.5 py-1 text-[var(--muted-foreground)] transition-all hover:text-[var(--foreground)] whitespace-nowrap">
                   Dalam Proses
                 </button>
                 <button type="button" id="filterCompleted" onclick="setStatusFilter('completed')"
-                  class="rounded-md px-2.5 py-1 text-[var(--muted-foreground)] transition-all hover:text-[var(--foreground)]">
+                  class="rounded-md px-2.5 py-1 text-[var(--muted-foreground)] transition-all hover:text-[var(--foreground)] whitespace-nowrap">
                   Selesai
                 </button>
               </div>
 
               <!-- Export CSV -->
               <button type="button" onclick="exportBatchesCsv()"
-                class="flex h-8 items-center gap-1.5 rounded-lg border bg-[var(--card)] px-3 text-xs font-medium transition-colors hover:border-primary/40 hover:text-primary">
+                class="flex h-8 items-center gap-1.5 rounded-lg border bg-[var(--card)] px-3 text-xs font-medium transition-colors hover:border-primary/40 hover:text-primary whitespace-nowrap">
                 Export CSV
               </button>
             </div>
           </div>
 
-          <div id="batchesContainer" class="space-y-6"></div>
+          <div id="batchesContainer" class="space-y-4 sm:space-y-6"></div>
         </section>
 
         <!-- Section Verifikasi Hash Publik (Full-Width 2 Kolom, Tanpa Form Login/Register) -->
         <section id="verifySection" class="hidden animate-fade-in-up">
           <div class="grid gap-5 lg:grid-cols-12 items-start">
-          <div class="dropx-card overflow-hidden lg:col-span-7">
-            <div class="gradient-primary relative overflow-hidden p-5 sm:p-6 text-white">
+          <div class="dropx-card min-w-0 overflow-hidden lg:col-span-7">
+            <div class="gradient-primary relative overflow-hidden p-4 sm:p-6 text-white">
               <div class="absolute -right-4 -top-4 h-24 w-24 rounded-full bg-white/10"></div>
               <div class="absolute -bottom-6 -right-6 h-28 w-28 rounded-full bg-white/5"></div>
               <div class="relative flex items-start justify-between gap-3">
-                <div>
+                <div class="min-w-0">
                   <span class="inline-flex items-center rounded-full bg-white/15 px-2.5 py-0.5 text-[11px] font-semibold">
                     Public Ledger &amp; Tamper Audit
                   </span>
-                  <h3 class="mt-2 text-xl font-bold">Verifikasi Hash Blockchain</h3>
+                  <h3 class="mt-2 text-lg sm:text-xl font-bold">Verifikasi Hash Blockchain</h3>
                   <p class="mt-1 text-xs text-white/80 leading-relaxed">
                     Cek keaslian riwayat transaksi dan deteksi manipulasi database secara independen tanpa keluar dari dashboard.
                   </p>
@@ -494,13 +494,13 @@
               </div>
             </div>
 
-            <div class="p-5 sm:p-6 space-y-4">
+            <div class="p-4 sm:p-6 space-y-4">
               <div class="space-y-1.5">
                 <label for="dashVerifyHashInput" class="block text-sm font-medium">Transaction Hash</label>
                 <div class="flex flex-col sm:flex-row gap-2.5">
                   <input type="text" id="dashVerifyHashInput" placeholder="Masukkan 0x..."
                     value="0x7a9d8532c1b4e8f9a0d2c3b4a5e6f7890123456789abcdef0123456789abcdef"
-                    class="dropx-input h-10 flex-1 px-3 py-2 font-mono text-xs">
+                    class="dropx-input h-10 flex-1 min-w-0 px-3 py-2 font-mono text-xs">
                   <button id="dashVerifyBtn" type="button" onclick="verifyDashboardTx()"
                     class="flex h-10 shrink-0 items-center justify-center gap-2 rounded-lg bg-emerald-600 px-5 text-sm font-medium text-white shadow-sm transition-colors hover:bg-emerald-700 disabled:opacity-60">
                     Verifikasi ke Ledger
@@ -509,20 +509,20 @@
               </div>
 
               <div id="dashVerifyQuickList" class="space-y-2"></div>
-              <div id="dashVerifyResult" class="hidden rounded-xl border bg-[var(--muted)] p-4 text-xs leading-relaxed"></div>
+              <div id="dashVerifyResult" class="hidden rounded-xl border bg-[var(--muted)] p-4 text-xs leading-relaxed break-words"></div>
             </div>
           </div>
 
-          <aside class="dropx-card p-5 sm:p-6 space-y-4 lg:col-span-5">
-            <div class="flex items-center justify-between border-b pb-3">
-              <div>
+          <aside class="dropx-card min-w-0 p-4 sm:p-6 space-y-4 lg:col-span-5">
+            <div class="flex items-center justify-between gap-2 border-b pb-3">
+              <div class="min-w-0">
                 <h3 class="text-sm font-bold">Transaksi Ledger Terbaru</h3>
                 <p class="text-xs text-[var(--muted-foreground)]">Klik audit pada transaksi untuk mengecek integritasnya.</p>
               </div>
-              <span id="dashLedgerTotalBadge" class="rounded-full bg-primary/10 px-2.5 py-0.5 text-xs font-semibold text-primary">0 TX</span>
+              <span id="dashLedgerTotalBadge" class="shrink-0 rounded-full bg-primary/10 px-2.5 py-0.5 text-xs font-semibold text-primary">0 TX</span>
             </div>
 
-            <div id="dashVerifyLedgerFeed" class="space-y-2.5 max-h-[340px] overflow-y-auto pr-1"></div>
+            <div id="dashVerifyLedgerFeed" class="space-y-2.5 max-h-[340px] overflow-y-auto smooth-scroll-touch pr-1"></div>
 
             <div class="rounded-xl border bg-[var(--muted)]/50 p-3.5 text-xs text-[var(--muted-foreground)] space-y-1">
               <p class="font-semibold text-[var(--foreground)]">Bagaimana Audit Bekerja?</p>
@@ -533,43 +533,43 @@
         </section>
 
         <!-- Section Farm-to-Fork QR (Menyatu dalam Dashboard + Opsi Buka Page Publik Terpisah) -->
-        <section id="farmToForkSection" class="hidden space-y-5 animate-fade-in-up">
-          <div class="dropx-card p-5 flex flex-wrap items-end justify-between gap-4">
-            <div class="flex-1 min-w-[220px] space-y-1.5">
+        <section id="farmToForkSection" class="hidden space-y-4 sm:space-y-5 animate-fade-in-up">
+          <div class="dropx-card p-4 sm:p-5 flex flex-wrap items-end justify-between gap-3 sm:gap-4">
+            <div class="w-full sm:w-auto sm:flex-1 sm:min-w-[220px] space-y-1.5">
               <label for="ftfBatchSelect" class="block text-xs font-semibold uppercase tracking-wider text-[var(--muted-foreground)]">
                 Pilih Batch untuk Pratinjau Farm-to-Fork &amp; QR
               </label>
               <select id="ftfBatchSelect" onchange="renderFarmToForkInDashboard(this.value)" class="dropx-input h-10 px-3 py-2 text-sm"></select>
             </div>
-            <div class="flex flex-wrap items-center gap-2">
+            <div class="grid grid-cols-1 sm:flex sm:flex-wrap items-center gap-2 w-full sm:w-auto">
               <a id="ftfDownloadQr" href="#" download="qr.svg"
-                class="flex h-10 items-center gap-1.5 rounded-lg border bg-[var(--muted)] px-3.5 text-xs font-medium transition-colors hover:border-primary/40 hover:text-primary">
+                class="flex h-10 items-center justify-center gap-1.5 rounded-lg border bg-[var(--muted)] px-3.5 text-xs font-medium transition-colors hover:border-primary/40 hover:text-primary whitespace-nowrap">
                 Unduh QR (.svg)
               </a>
               <a id="ftfOpenPublicLink" href="/track.html?batch=CT-2026-001" target="_blank" rel="noopener"
-                class="flex h-10 items-center gap-1.5 rounded-lg bg-primary px-4 text-xs font-medium text-white shadow-sm transition-colors hover:bg-primary-600">
+                class="flex h-10 items-center justify-center gap-1.5 rounded-lg bg-primary px-4 text-xs font-medium text-white shadow-sm transition-colors hover:bg-primary-600 whitespace-nowrap">
                 Buka Halaman Publik Terpisah &nearr;
               </a>
             </div>
           </div>
 
-          <div id="ftfContent" class="space-y-5"></div>
+          <div id="ftfContent" class="space-y-4 sm:space-y-5"></div>
         </section>
 
         <!-- Section Admin Kelola Organisasi -->
         <section id="adminSection" class="hidden space-y-5 animate-fade-in-up">
-          <div class="dropx-card p-5 space-y-4">
+          <div class="dropx-card p-4 sm:p-5 space-y-4">
             <div class="flex flex-wrap items-center justify-between gap-3 border-b pb-3">
-              <div>
+              <div class="min-w-0">
                 <h3 class="text-base font-bold">Tata Kelola Organisasi Jaringan (Admin)</h3>
                 <p class="text-xs text-[var(--muted-foreground)]">Verifikasi, aktifkan, atau tangguhkan akun organisasi pada node blockchain.</p>
               </div>
-              <button type="button" onclick="loadAdminUsers()" class="rounded-lg border bg-[var(--muted)] px-3 py-1.5 text-xs font-medium hover:border-primary/40 hover:text-primary">
+              <button type="button" onclick="loadAdminUsers()" class="rounded-lg border bg-[var(--muted)] px-3 py-1.5 text-xs font-medium hover:border-primary/40 hover:text-primary shrink-0">
                 Segarkan Daftar
               </button>
             </div>
-            <div class="overflow-x-auto">
-              <table class="w-full text-xs text-left">
+            <div class="overflow-x-auto smooth-scroll-touch -mx-4 px-4 sm:mx-0 sm:px-0">
+              <table class="w-full min-w-[640px] text-xs text-left">
                 <thead>
                   <tr class="border-b text-[11px] uppercase tracking-wider text-[var(--muted-foreground)]">
                     <th class="py-2.5 px-3">Organisasi</th>
@@ -599,20 +599,20 @@
   </div>
 
   <!-- QR Code Modal -->
-  <div id="qrModal" class="hidden fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4 backdrop-blur-xs">
-    <div class="dropx-dropdown w-full max-w-sm p-6 space-y-4 animate-fade-in-up">
+  <div id="qrModal" onclick="if (event.target === this) closeQrModal()" class="hidden fixed inset-0 z-50 items-center justify-center bg-black/50 p-4 backdrop-blur-sm">
+    <div class="dropx-dropdown w-full max-w-sm max-h-[90dvh] overflow-y-auto p-5 sm:p-6 space-y-4 animate-fade-in-up">
       <div class="flex items-center justify-between border-b pb-3">
-        <div>
-          <h3 id="qrModalTitle" class="text-base font-bold">QR Label Batch</h3>
+        <div class="min-w-0">
+          <h3 id="qrModalTitle" class="text-base font-bold truncate">QR Label Batch</h3>
           <p class="text-xs text-[var(--muted-foreground)]">Scan untuk melihat halaman Farm-to-Fork</p>
         </div>
-        <button type="button" onclick="closeQrModal()" class="rounded-md p-1 text-[var(--muted-foreground)] hover:text-[var(--foreground)]" aria-label="Tutup">
+        <button type="button" onclick="closeQrModal()" class="flex h-8 w-8 shrink-0 items-center justify-center rounded-md text-[var(--muted-foreground)] hover:bg-[var(--muted)] hover:text-[var(--foreground)]" aria-label="Tutup">
           <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>
         </button>
       </div>
 
       <div class="flex flex-col items-center rounded-xl border bg-white p-4 text-slate-900">
-        <img id="qrModalImg" src="" alt="QR Code" class="h-48 w-48">
+        <img id="qrModalImg" src="" alt="QR Code" class="h-44 w-44 sm:h-48 sm:w-48">
         <p id="qrModalTracking" class="mt-2 font-mono text-xs font-bold"></p>
       </div>
 
@@ -622,22 +622,22 @@
           Unduh SVG
         </a>
         <a id="qrModalOpenPublic" href="#" target="_blank" rel="noopener"
-          class="flex h-9 items-center justify-center rounded-lg bg-primary px-3 text-xs font-medium text-white shadow-sm transition-colors hover:bg-primary-600">
-          Buka Halaman Publik
+          class="flex h-9 items-center justify-center rounded-lg bg-primary px-3 text-xs font-medium text-white shadow-sm transition-colors hover:bg-primary-600 text-center">
+          Buka Publik
         </a>
       </div>
     </div>
   </div>
 
   <!-- Profile & Change Password Modal -->
-  <div id="profileModal" class="hidden fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4 backdrop-blur-xs">
-    <div class="dropx-dropdown w-full max-w-lg p-6 space-y-5 max-h-[90vh] overflow-y-auto">
+  <div id="profileModal" onclick="if (event.target === this) closeProfileModal()" class="hidden fixed inset-0 z-50 items-center justify-center bg-black/50 p-4 backdrop-blur-sm">
+    <div class="dropx-dropdown w-full max-w-lg p-5 sm:p-6 space-y-5 max-h-[90dvh] overflow-y-auto smooth-scroll-touch">
       <div class="flex items-center justify-between border-b pb-3">
-        <div>
+        <div class="min-w-0">
           <h3 class="text-base font-bold">Profil Organisasi &amp; Keamanan</h3>
           <p class="text-xs text-[var(--muted-foreground)]">Perbarui identitas organisasi, koordinat peta, dan password Anda.</p>
         </div>
-        <button type="button" onclick="closeProfileModal()" class="rounded-md p-1 text-[var(--muted-foreground)] hover:text-[var(--foreground)]">&times;</button>
+        <button type="button" onclick="closeProfileModal()" aria-label="Tutup profil" class="flex h-8 w-8 shrink-0 items-center justify-center rounded-md text-lg text-[var(--muted-foreground)] hover:bg-[var(--muted)] hover:text-[var(--foreground)]">&times;</button>
       </div>
 
       <form id="profileForm" class="space-y-3">
@@ -649,7 +649,7 @@
           <label for="profLocation" class="text-xs font-medium text-[var(--muted-foreground)]">Lokasi Kota / Wilayah</label>
           <input type="text" id="profLocation" placeholder="Contoh: Malang, Jawa Timur" class="dropx-input h-9 px-3 text-sm">
         </div>
-        <div class="grid grid-cols-2 gap-3">
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
           <div class="space-y-1">
             <label for="profLat" class="text-xs font-medium text-[var(--muted-foreground)]">Latitude (Peta)</label>
             <input type="number" step="any" id="profLat" placeholder="-7.9666" class="dropx-input h-9 px-3 text-xs">
@@ -659,7 +659,7 @@
             <input type="number" step="any" id="profLng" placeholder="112.6326" class="dropx-input h-9 px-3 text-xs">
           </div>
         </div>
-        <button type="submit" id="saveProfileBtn" class="h-9 w-full rounded-lg bg-primary text-xs font-semibold text-white hover:bg-primary-600">
+        <button type="submit" id="saveProfileBtn" class="h-10 sm:h-9 w-full rounded-lg bg-primary text-xs font-semibold text-white hover:bg-primary-600">
           Simpan Perubahan Profil
         </button>
       </form>
@@ -669,7 +669,7 @@
         <form id="passwordForm" class="space-y-3">
           <input type="password" id="profCurPass" required placeholder="Password saat ini" class="dropx-input h-9 px-3 text-xs">
           <input type="password" id="profNewPass" required minlength="6" placeholder="Password baru (min. 6 karakter)" class="dropx-input h-9 px-3 text-xs">
-          <button type="submit" id="savePassBtn" class="h-9 w-full rounded-lg border bg-[var(--muted)] text-xs font-semibold hover:border-primary/40 hover:text-primary">
+          <button type="submit" id="savePassBtn" class="h-10 sm:h-9 w-full rounded-lg border bg-[var(--muted)] text-xs font-semibold hover:border-primary/40 hover:text-primary">
             Perbarui Password
           </button>
         </form>
@@ -678,13 +678,13 @@
   </div>
 
   <!-- Document Preview Modal -->
-  <div id="docPreviewModal" class="hidden fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4 backdrop-blur-xs">
-    <div class="dropx-dropdown w-full max-w-2xl p-5 space-y-3">
-      <div class="flex items-center justify-between border-b pb-3">
+  <div id="docPreviewModal" onclick="if (event.target === this) closeDocPreviewModal()" class="hidden fixed inset-0 z-50 items-center justify-center bg-black/60 p-4 backdrop-blur-sm">
+    <div class="dropx-dropdown w-full max-w-2xl max-h-[90dvh] flex flex-col p-4 sm:p-5 space-y-3">
+      <div class="flex items-center justify-between border-b pb-3 gap-2">
         <h3 id="docPreviewTitle" class="text-sm font-bold truncate">Pratinjau Dokumen</h3>
-        <button type="button" onclick="document.getElementById('docPreviewModal').classList.add('hidden')" class="rounded-md p-1 text-[var(--muted-foreground)] hover:text-[var(--foreground)]">&times;</button>
+        <button type="button" onclick="closeDocPreviewModal()" aria-label="Tutup pratinjau" class="flex h-8 w-8 shrink-0 items-center justify-center rounded-md text-lg text-[var(--muted-foreground)] hover:bg-[var(--muted)] hover:text-[var(--foreground)]">&times;</button>
       </div>
-      <div id="docPreviewBody" class="max-h-[70vh] overflow-auto flex justify-center"></div>
+      <div id="docPreviewBody" class="max-h-[72dvh] overflow-auto smooth-scroll-touch flex flex-col items-center gap-3"></div>
     </div>
   </div>
 

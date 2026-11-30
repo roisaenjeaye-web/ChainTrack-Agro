@@ -27,26 +27,26 @@
   </script>
   <link rel="stylesheet" href="/styles.css">
 </head>
-<body class="min-h-screen flex flex-col antialiased">
+<body class="min-h-screen min-h-[100dvh] flex flex-col overflow-x-hidden antialiased">
   <!-- Top Bar -->
   <header class="dropx-header sticky top-0 z-20 border-b backdrop-blur">
-    <div class="mx-auto flex h-[64px] max-w-5xl items-center justify-between px-4 sm:px-6">
-      <div class="flex items-center gap-2.5">
-        <div class="gradient-primary flex h-9 w-9 items-center justify-center rounded-lg text-sm font-bold text-white shadow-sm">
+    <div class="mx-auto flex h-[60px] sm:h-[64px] max-w-5xl items-center justify-between gap-2 px-3.5 sm:px-6">
+      <div class="flex items-center gap-2.5 min-w-0">
+        <div class="gradient-primary flex h-9 w-9 shrink-0 items-center justify-center rounded-lg text-sm font-bold text-white shadow-sm">
           CT
         </div>
-        <div>
-          <p class="text-[15px] font-bold leading-none">ChainTrack Agro</p>
-          <p class="mt-1 text-[11px] font-semibold uppercase tracking-[0.16em] text-[var(--muted-foreground)]">
+        <div class="min-w-0">
+          <p class="truncate text-sm sm:text-[15px] font-bold leading-none">ChainTrack Agro</p>
+          <p class="mt-1 truncate text-[10px] sm:text-[11px] font-semibold uppercase tracking-[0.12em] sm:tracking-[0.16em] text-[var(--muted-foreground)]">
             Hyperledger Besu Supply Chain
           </p>
         </div>
       </div>
 
-      <div class="flex items-center gap-2">
+      <div class="flex shrink-0 items-center gap-1.5 sm:gap-2">
         <button type="button" id="toggleVerifyModeBtn" onclick="toggleVerifyOnlyMode()"
-          class="flex h-9 items-center gap-1.5 rounded-lg border bg-[var(--background)] px-3 text-xs font-medium text-[var(--muted-foreground)] transition-colors hover:border-primary/40 hover:text-primary">
-          <svg class="h-3.5 w-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10"/><path d="m9 12 2 2 4-4"/></svg>
+          class="flex h-9 items-center gap-1.5 rounded-lg border bg-[var(--background)] px-2.5 sm:px-3 text-xs font-medium text-[var(--muted-foreground)] transition-colors hover:border-primary/40 hover:text-primary whitespace-nowrap">
+          <svg class="h-3.5 w-3.5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10"/><path d="m9 12 2 2 4-4"/></svg>
           <span id="toggleVerifyModeLabel">Verifikasi Saja</span>
         </button>
 
@@ -63,7 +63,7 @@
   <main class="flex flex-1 items-center justify-center p-4 sm:p-6">
     <div id="authVerifierGrid" class="grid w-full max-w-6xl gap-6 lg:grid-cols-2 animate-fade-in-up items-stretch">
       <!-- Auth Card (Login & Register) -->
-      <section id="authCardSection" class="dropx-dropdown p-6 sm:p-8 flex flex-col justify-between">
+      <section id="authCardSection" class="dropx-dropdown min-w-0 p-4 sm:p-8 flex flex-col justify-between">
         <div>
           <!-- Active Session Banner (if already logged in) -->
           <div id="activeSessionBanner" class="hidden mb-5 rounded-xl border border-emerald-500/30 bg-emerald-500/10 p-3 flex items-center justify-between gap-3">
@@ -227,7 +227,7 @@
       </section>
 
       <!-- Public Hash Verifier Card -->
-      <section id="verifierCardSection" class="dropx-dropdown overflow-hidden flex flex-col justify-between">
+      <section id="verifierCardSection" class="dropx-dropdown min-w-0 overflow-hidden flex flex-col justify-between">
         <div>
           <div class="gradient-primary relative overflow-hidden p-6 text-white">
             <div class="absolute -right-4 -top-4 h-24 w-24 rounded-full bg-white/10"></div>
@@ -248,7 +248,7 @@
             </div>
           </div>
 
-          <div class="p-6 sm:p-8 space-y-4">
+          <div class="p-4 sm:p-8 space-y-4">
             <div class="space-y-1.5">
               <label for="verifyHashInput" class="block text-sm font-medium">Transaction Hash</label>
               <input type="text" id="verifyHashInput" placeholder="Masukkan 0x..."
@@ -256,7 +256,7 @@
                 class="dropx-input h-10 px-3 py-2 font-mono text-xs">
             </div>
 
-            <div class="grid grid-cols-[1fr_auto] gap-2">
+            <div class="grid grid-cols-1 sm:grid-cols-[1fr_auto] gap-2">
               <button id="verifyBtn" type="button" onclick="verifyTx()"
                 class="flex h-10 w-full items-center justify-center gap-2 rounded-lg bg-emerald-600 px-4 text-sm font-medium text-white shadow-sm transition-colors hover:bg-emerald-700 disabled:opacity-60">
                 Verifikasi ke Ledger
@@ -267,11 +267,11 @@
               </button>
             </div>
 
-            <div id="verifyResult" class="hidden rounded-xl border bg-[var(--muted)] p-4 text-xs leading-relaxed"></div>
+            <div id="verifyResult" class="hidden rounded-xl border bg-[var(--muted)] p-4 text-xs leading-relaxed break-words"></div>
           </div>
         </div>
 
-        <div class="border-t bg-[var(--muted)]/50 px-6 py-4 text-xs text-[var(--muted-foreground)] sm:px-8 flex flex-wrap items-center justify-between gap-2">
+        <div class="border-t bg-[var(--muted)]/50 px-4 py-4 text-xs text-[var(--muted-foreground)] sm:px-8 flex flex-wrap items-center justify-between gap-2">
           <span>Objek Demo: Buah Campuran (300 kg) &bull; <a href="/track.html?batch=CT-2026-001" class="font-semibold text-primary hover:underline">Lacak QR Batch &rarr;</a></span>
           <button type="button" id="backToAuthBtn" onclick="setPublicVerifyOnly(false)" class="hidden font-semibold text-primary hover:underline">
             &larr; Kembali ke Login / Daftar
@@ -286,16 +286,16 @@
   </footer>
 
   <!-- QR Scanner Modal -->
-  <div id="indexQrModal" class="hidden fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4 backdrop-blur-xs">
-    <div class="dropx-dropdown w-full max-w-md p-5 space-y-3">
+  <div id="indexQrModal" onclick="if (event.target === this) closeIndexQrScanner()" class="hidden fixed inset-0 z-50 items-center justify-center bg-black/60 p-4 backdrop-blur-sm">
+    <div class="dropx-dropdown w-full max-w-md max-h-[90dvh] overflow-y-auto p-4 sm:p-5 space-y-3">
       <div class="flex items-center justify-between border-b pb-3">
-        <div>
+        <div class="min-w-0">
           <h3 class="text-sm font-bold">Scan QR Label Batch</h3>
           <p class="text-xs text-[var(--muted-foreground)]">Scan QR Code kemasan untuk melacak asal produk.</p>
         </div>
-        <button type="button" onclick="closeIndexQrScanner()" class="rounded-md p-1 text-[var(--muted-foreground)] hover:text-[var(--foreground)]">&times;</button>
+        <button type="button" onclick="closeIndexQrScanner()" aria-label="Tutup scanner" class="flex h-8 w-8 shrink-0 items-center justify-center rounded-md text-lg text-[var(--muted-foreground)] hover:bg-[var(--muted)] hover:text-[var(--foreground)]">&times;</button>
       </div>
-      <div id="indexQrReader" class="overflow-hidden rounded-xl border bg-black min-h-[250px]"></div>
+      <div id="indexQrReader" class="overflow-hidden rounded-xl border bg-black min-h-[240px]"></div>
       <p id="indexQrStatus" class="text-xs text-center text-[var(--muted-foreground)]">Menyiapkan kamera...</p>
     </div>
   </div>
@@ -534,22 +534,38 @@
     }
 
     let indexQrInstance = null;
+    let indexQrSessionId = 0;
+
     async function openIndexQrScanner() {
       const modal = document.getElementById('indexQrModal');
       const statusEl = document.getElementById('indexQrStatus');
       modal.classList.remove('hidden');
+      modal.classList.add('flex');
       statusEl.textContent = 'Meminta izin kamera...';
 
       if (typeof Html5Qrcode === 'undefined') {
         statusEl.textContent = 'Scanner belum tersedia.';
         return;
       }
+      if (indexQrInstance) {
+        await closeIndexQrScanner(true);
+      }
+
+      const sessionId = ++indexQrSessionId;
+      const qr = new Html5Qrcode('indexQrReader');
+      indexQrInstance = qr;
       try {
-        indexQrInstance = new Html5Qrcode('indexQrReader');
-        await indexQrInstance.start(
+        await qr.start(
           { facingMode: 'environment' },
-          { fps: 10, qrbox: { width: 220, height: 220 } },
+          {
+            fps: 10,
+            qrbox: (vw, vh) => {
+              const size = Math.max(160, Math.min(240, Math.floor(Math.min(vw, vh) * 0.72)));
+              return { width: size, height: size };
+            }
+          },
           (decodedText) => {
+            if (sessionId !== indexQrSessionId) return;
             const txt = decodedText.trim();
             closeIndexQrScanner();
             if (txt.startsWith('0x') && txt.length >= 40) {
@@ -565,22 +581,39 @@
             }
           }
         );
+        if (sessionId !== indexQrSessionId) {
+          try { await qr.stop(); await qr.clear(); } catch {}
+          return;
+        }
         statusEl.textContent = 'Arahkan kamera ke QR Code label.';
       } catch (err) {
-        statusEl.textContent = 'Gagal mengakses kamera: ' + (err?.message || '');
+        if (sessionId === indexQrSessionId) {
+          statusEl.textContent = 'Gagal mengakses kamera: ' + (err?.message || 'Pastikan HTTPS & izin kamera aktif');
+        }
       }
     }
 
-    async function closeIndexQrScanner() {
-      document.getElementById('indexQrModal').classList.add('hidden');
+    async function closeIndexQrScanner(keepOpen = false) {
+      indexQrSessionId++;
+      if (!keepOpen) {
+        const modal = document.getElementById('indexQrModal');
+        modal.classList.add('hidden');
+        modal.classList.remove('flex');
+      }
       if (indexQrInstance) {
-        try {
-          await indexQrInstance.stop();
-          await indexQrInstance.clear();
-        } catch {}
+        const inst = indexQrInstance;
         indexQrInstance = null;
+        try {
+          await inst.stop();
+          await inst.clear();
+        } catch {}
       }
     }
+
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape') closeIndexQrScanner();
+    });
+    window.addEventListener('pagehide', () => closeIndexQrScanner());
   </script>
 </body>
 </html>
