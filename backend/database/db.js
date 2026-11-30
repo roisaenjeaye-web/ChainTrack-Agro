@@ -61,6 +61,7 @@ async function initDatabase() {
       await conn.query(`CREATE TABLE IF NOT EXISTS users (
         id INT AUTO_INCREMENT PRIMARY KEY,
         username VARCHAR(50) UNIQUE,
+        email VARCHAR(120) UNIQUE,
         password VARCHAR(255),
         role VARCHAR(30),
         org_name VARCHAR(100),
@@ -147,6 +148,11 @@ async function initDatabase() {
       )`);
 
       // Migrasi idempoten untuk database yang sudah berjalan sebelumnya
+      await ensureColumn(conn, 'users', 'email', 'VARCHAR(120)');
+      const [emailIdx] = await conn.query("SHOW INDEX FROM users WHERE Column_name = 'email'");
+      if (emailIdx.length === 0) {
+        await conn.query("ALTER TABLE users ADD UNIQUE INDEX idx_users_email (email)");
+      }
       await ensureColumn(conn, 'product_batches', 'sealed_hash', 'VARCHAR(255)');
       await ensureColumn(conn, 'product_batches', 'origin_org_name', 'VARCHAR(100)');
       await ensureColumn(conn, 'product_batches', 'target_warehouse_name', 'VARCHAR(100)');

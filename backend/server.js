@@ -62,6 +62,7 @@ function buildAuthPayload(user) {
   const payload = {
     id: user.id,
     username: user.username,
+    email: user.email || null,
     role: user.role,
     org_name: user.org_name,
     wallet: user.wallet_address
@@ -71,6 +72,7 @@ function buildAuthPayload(user) {
     token,
     user: {
       username: user.username,
+      email: user.email || null,
       role: user.role,
       org_name: user.org_name,
       wallet: user.wallet_address
@@ -147,32 +149,46 @@ app.get('/api/health', asyncHandler(async (req, res) => {
 }));
 
 app.post('/api/login', asyncHandler(async (req, res) => {
-  const username = typeof req.body?.username === 'string' ? req.body.username.trim() : '';
+  const rawIdentifier = typeof req.body?.identifier === 'string'
+    ? req.body.identifier
+    : (typeof req.body?.username === 'string' ? req.body.username : (typeof req.body?.email === 'string' ? req.body.email : ''));
+  const identifier = rawIdentifier.trim();
   const password = typeof req.body?.password === 'string' ? req.body.password : '';
 
-  if (!username || !password) {
-    return res.status(400).json({ error: 'Username dan password wajib diisi' });
+  if (!identifier || !password) {
+    return res.status(400).json({ error: 'Email/Username dan password wajib diisi' });
   }
 
-  const [users] = await pool.query("SELECT * FROM users WHERE username = ?", [username]);
+  const normalizedEmail = identifier.toLowerCase();
+  const [users] = await pool.query(
+    "SELECT * FROM users WHERE username = ? OR email = ? LIMIT 1",
+    [identifier, normalizedEmail]
+  );
   const user = users[0];
   if (!user || !bcrypt.compareSync(password, user.password)) {
-    return res.status(401).json({ error: 'Username atau password salah' });
+    return res.status(401).json({ error: 'Email/Username atau password salah' });
   }
 
   res.json(buildAuthPayload(user));
 }));
 
 app.post('/api/register', asyncHandler(async (req, res) => {
-  const username = typeof req.body?.username === 'string' ? req.body.username.trim() : '';
+  const rawEmail = typeof req.body?.email === 'string' ? req.body.email.trim().toLowerCase() : '';
+  const usernameInput = typeof req.body?.username === 'string' ? req.body.username.trim() : '';
   const password = typeof req.body?.password === 'string' ? req.body.password : '';
   const confirmPassword = typeof req.body?.confirmPassword === 'string' ? req.body.confirmPassword : null;
   const org_name = typeof req.body?.org_name === 'string' ? req.body.org_name.trim() : '';
   const role = typeof req.body?.role === 'string' ? req.body.role.trim() : '';
   const rawWallet = typeof req.body?.wallet_address === 'string' ? req.body.wallet_address.trim() : '';
 
-  if (!username || !password || !org_name || !role) {
-    return res.status(400).json({ error: 'Username, password, nama organisasi, dan peran wajib diisi' });
+  if (rawEmail && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(rawEmail)) {
+    return res.status(400).json({ error: 'Format email tidak valid (contoh: nama@gmail.com)' });
+  }
+
+  const username = usernameInput || (rawEmail ? rawEmail.split('@')[0].replace(/[^a-zA-Z0-9_.-]/g, '').slice(0, 40) : '');
+
+  if ((!rawEmail && !username) || !password || !org_name || !role) {
+    return res.status(400).json({ error: 'Email/Username, password, nama organisasi, dan peran wajib diisi' });
   }
 
   if (!/^[a-zA-Z0-9_.-]{3,50}$/.test(username)) {
@@ -205,6 +221,13 @@ app.post('/api/register', asyncHandler(async (req, res) => {
     walletAddress = ethers.Wallet.createRandom().address;
   }
 
+  if (rawEmail) {
+    const [existingEmail] = await pool.query("SELECT id FROM users WHERE email = ?", [rawEmail]);
+    if (existingEmail.length > 0) {
+      return res.status(409).json({ error: 'Email sudah terdaftar, silakan gunakan email lain atau langsung login' });
+    }
+  }
+
   const [existing] = await pool.query("SELECT id FROM users WHERE username = ?", [username]);
   if (existing.length > 0) {
     return res.status(409).json({ error: 'Username sudah terdaftar, silakan gunakan username lain' });
@@ -213,13 +236,14 @@ app.post('/api/register', asyncHandler(async (req, res) => {
   const passwordHash = bcrypt.hashSync(password, 10);
   try {
     const [result] = await pool.query(
-      "INSERT INTO users (username, password, role, org_name, wallet_address) VALUES (?, ?, ?, ?, ?)",
-      [username, passwordHash, role, org_name, walletAddress]
+      "INSERT INTO users (username, email, password, role, org_name, wallet_address) VALUES (?, ?, ?, ?, ?, ?)",
+      [username, rawEmail || null, passwordHash, role, org_name, walletAddress]
     );
 
     const createdUser = {
       id: result.insertId,
       username,
+      email: rawEmail || null,
       role,
       org_name,
       wallet_address: walletAddress
@@ -231,7 +255,7 @@ app.post('/api/register', asyncHandler(async (req, res) => {
     });
   } catch (err) {
     if (err.code === 'ER_DUP_ENTRY') {
-      return res.status(409).json({ error: 'Username sudah terdaftar' });
+      return res.status(409).json({ error: 'Email atau username sudah terdaftar' });
     }
     throw err;
   }
@@ -286,7 +310,7 @@ app.post('/api/batches', authMiddleware, asyncHandler(async (req, res) => {
 
   const validItems = rawItems
     .map((item) => ({
-      fruit_name: typeof item?.fruit_name === 'string' ? item.fruit_name.trim() : '',
+      fruit_name: typeof item?.fruit_name === 'string' ? item.fruit_name.trim().slice(0, 50) : '',
       quantity_kg: Number(item?.quantity_kg)
     }))
     .filter((item) => item.fruit_name && Number.isFinite(item.quantity_kg) && item.quantity_kg > 0);

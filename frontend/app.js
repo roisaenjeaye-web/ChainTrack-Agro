@@ -28,7 +28,64 @@ if (!token || !user) {
     if (dateInput && !dateInput.value) {
       dateInput.value = new Date().toISOString().slice(0, 10);
     }
+    initDefaultBatchItems();
   }
+}
+
+function addBatchItemRow(defaultName = '', defaultQty = '') {
+  const container = document.getElementById('batchItemsRows');
+  if (!container) return;
+
+  const row = document.createElement('div');
+  row.className = 'batch-item-row grid grid-cols-[1fr_110px_auto] sm:grid-cols-[1fr_140px_auto] gap-2 items-center';
+  row.innerHTML = `
+    <input type="text" maxlength="50" required placeholder="Nama barang (misal: Kopi Arabika, Durian, Beras)"
+      value="${escapeHtml(defaultName)}"
+      class="batch-item-name dropx-input h-9 px-3 py-1 text-xs sm:text-sm">
+    <input type="number" min="0.01" step="any" required placeholder="Berat (kg)"
+      value="${escapeHtml(defaultQty)}"
+      oninput="updateCreateBatchTotal()"
+      class="batch-item-qty dropx-input h-9 px-2.5 py-1 text-xs sm:text-sm">
+    <button type="button" onclick="removeBatchItemRow(this)" aria-label="Hapus barang"
+      class="flex h-9 w-9 items-center justify-center rounded-lg border bg-[var(--card)] text-red-500 transition-colors hover:bg-red-500/10">
+      &times;
+    </button>
+  `;
+  container.appendChild(row);
+  updateCreateBatchTotal();
+}
+
+function removeBatchItemRow(btn) {
+  const container = document.getElementById('batchItemsRows');
+  if (!container) return;
+  if (container.querySelectorAll('.batch-item-row').length <= 1) {
+    showToast('Minimal harus ada 1 barang di dalam batch.', true);
+    return;
+  }
+  btn.closest('.batch-item-row')?.remove();
+  updateCreateBatchTotal();
+}
+
+function updateCreateBatchTotal() {
+  const totalEl = document.getElementById('createBatchTotalWeight');
+  if (!totalEl) return;
+  let total = 0;
+  document.querySelectorAll('#batchItemsRows .batch-item-qty').forEach((input) => {
+    const val = Number(input.value);
+    if (Number.isFinite(val) && val > 0) total += val;
+  });
+  totalEl.textContent = `Total: ${Number(total.toFixed(2))} kg`;
+}
+
+function initDefaultBatchItems() {
+  const container = document.getElementById('batchItemsRows');
+  if (!container || container.children.length > 0) return;
+  [
+    ['Pisang', 100],
+    ['Mangga', 80],
+    ['Jeruk', 70],
+    ['Apel', 50]
+  ].forEach(([name, qty]) => addBatchItemRow(name, qty));
 }
 
 let allBatches = [];
@@ -1159,16 +1216,14 @@ async function updateStatus(batchId, status, location, notes, storage_location =
 document.getElementById('createBatchForm')?.addEventListener('submit', async (e) => {
   e.preventDefault();
   const btn = document.getElementById('createBatchBtn');
-  const rawItems = [
-    { fruit_name: 'Pisang', quantity_kg: Number(document.getElementById('qtyPisang').value) },
-    { fruit_name: 'Mangga', quantity_kg: Number(document.getElementById('qtyMangga').value) },
-    { fruit_name: 'Jeruk', quantity_kg: Number(document.getElementById('qtyJeruk').value) },
-    { fruit_name: 'Apel', quantity_kg: Number(document.getElementById('qtyApel').value) }
-  ];
-  const items = rawItems.filter((i) => Number.isFinite(i.quantity_kg) && i.quantity_kg > 0);
+  const rawItems = Array.from(document.querySelectorAll('#batchItemsRows .batch-item-row')).map((row) => ({
+    fruit_name: row.querySelector('.batch-item-name')?.value.trim() || '',
+    quantity_kg: Number(row.querySelector('.batch-item-qty')?.value)
+  }));
+  const items = rawItems.filter((i) => i.fruit_name && Number.isFinite(i.quantity_kg) && i.quantity_kg > 0);
 
   if (items.length === 0) {
-    showToast('Minimal satu jenis buah harus memiliki berat lebih dari 0 kg.', true);
+    showToast('Minimal satu barang dengan nama & berat > 0 kg wajib diisi.', true);
     return;
   }
 
