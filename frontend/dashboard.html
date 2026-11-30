@@ -35,7 +35,7 @@
     <aside id="appSidebar" class="dropx-sidebar fixed inset-y-0 left-0 z-50 flex w-[252px] -translate-x-full flex-col border-r transition-all duration-200 lg:relative lg:z-auto lg:translate-x-0">
       <!-- Brand Header -->
       <div class="flex h-[68px] items-center justify-between border-b px-4">
-        <a href="#topOverview" onclick="setMobileSidebar(false)" class="flex items-center gap-2.5 min-w-0">
+        <button type="button" onclick="setDashboardView('overview')" class="flex items-center gap-2.5 min-w-0 text-left">
           <div class="gradient-primary flex h-9 w-9 shrink-0 items-center justify-center rounded-lg text-sm font-bold text-white shadow-sm">
             CT
           </div>
@@ -45,7 +45,7 @@
               Besu Supply Chain
             </p>
           </div>
-        </a>
+        </button>
         <button type="button" onclick="setMobileSidebar(false)" class="rounded-md p-1 text-[var(--muted-foreground)] hover:text-[var(--foreground)] lg:hidden" aria-label="Tutup sidebar">
           <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>
         </button>
@@ -59,24 +59,24 @@
               Supply Chain
             </p>
             <div class="space-y-0.5">
-              <a href="#topOverview" onclick="setMobileSidebar(false)"
-                class="flex items-center gap-3 rounded-md bg-primary/10 px-3 py-[7px] text-[13px] font-medium text-primary transition-colors">
+              <button type="button" id="navOverview" onclick="setDashboardView('overview')"
+                class="flex w-full items-center gap-3 rounded-md bg-primary/10 px-3 py-[7px] text-left text-[13px] font-medium text-primary transition-colors">
                 <svg class="h-4 w-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="7" height="9" x="3" y="3" rx="1"/><rect width="7" height="5" x="14" y="3" rx="1"/><rect width="7" height="9" x="14" y="12" rx="1"/><rect width="7" height="5" x="3" y="16" rx="1"/></svg>
                 <span class="sidebar-label flex-1 truncate">Dashboard Overview</span>
-              </a>
+              </button>
 
-              <a id="navCreateBatch" href="#plantationCreatePanel" onclick="setMobileSidebar(false)"
-                class="hidden flex items-center gap-3 rounded-md px-3 py-[7px] text-[13px] font-medium transition-colors hover:bg-[var(--sidebar-accent)] hover:text-[var(--foreground)]">
+              <button type="button" id="navCreateBatch" onclick="setDashboardView('create')"
+                class="hidden flex w-full items-center gap-3 rounded-md px-3 py-[7px] text-left text-[13px] font-medium transition-colors hover:bg-[var(--sidebar-accent)] hover:text-[var(--foreground)]">
                 <svg class="h-4 w-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M8 12h8"/><path d="M12 8v8"/></svg>
                 <span class="sidebar-label flex-1 truncate">Buat Batch Baru</span>
-              </a>
+              </button>
 
-              <a href="#batchesContainer" onclick="setMobileSidebar(false)"
-                class="flex items-center gap-3 rounded-md px-3 py-[7px] text-[13px] font-medium transition-colors hover:bg-[var(--sidebar-accent)] hover:text-[var(--foreground)]">
+              <button type="button" id="navBatches" onclick="setDashboardView('batches')"
+                class="flex w-full items-center gap-3 rounded-md px-3 py-[7px] text-left text-[13px] font-medium transition-colors hover:bg-[var(--sidebar-accent)] hover:text-[var(--foreground)]">
                 <svg class="h-4 w-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 21.73a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73z"/><path d="M12 22V12"/><path d="m3.3 7 7.703 4.734a2 2 0 0 0 1.994 0L20.7 7"/></svg>
                 <span class="sidebar-label flex-1 truncate">Daftar Batch Aktif</span>
                 <span id="sidebarBatchCount" class="sidebar-label rounded-md bg-primary/10 px-1.5 py-0.5 text-[11px] font-semibold text-primary">0</span>
-              </a>
+              </button>
             </div>
           </div>
 
@@ -85,11 +85,11 @@
               Ledger &amp; Akun
             </p>
             <div class="space-y-0.5">
-              <a href="/index.html"
-                class="flex items-center gap-3 rounded-md px-3 py-[7px] text-[13px] font-medium transition-colors hover:bg-[var(--sidebar-accent)] hover:text-[var(--foreground)]">
+              <button type="button" id="navVerify" onclick="setDashboardView('verify')"
+                class="flex w-full items-center gap-3 rounded-md px-3 py-[7px] text-left text-[13px] font-medium transition-colors hover:bg-[var(--sidebar-accent)] hover:text-[var(--foreground)]">
                 <svg class="h-4 w-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10"/><path d="m9 12 2 2 4-4"/></svg>
                 <span class="sidebar-label flex-1 truncate">Verifikasi Hash Publik</span>
-              </a>
+              </button>
               <button type="button" onclick="logout()"
                 class="flex w-full items-center gap-3 rounded-md px-3 py-[7px] text-left text-[13px] font-medium text-red-500 transition-colors hover:bg-red-500/10">
                 <svg class="h-4 w-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" x2="9" y1="12" y2="12"/></svg>
@@ -178,10 +178,11 @@
                   <p id="dropdownWallet" class="truncate font-mono text-[11px] text-[var(--muted-foreground)]"></p>
                 </div>
                 <div class="py-1">
-                  <a href="/index.html" class="flex items-center gap-2 rounded-md px-2.5 py-2 text-sm transition-colors hover:bg-[var(--muted)]">
+                  <button type="button" onclick="setDashboardView('verify'); toggleUserMenu();"
+                    class="flex w-full items-center gap-2 rounded-md px-2.5 py-2 text-left text-sm transition-colors hover:bg-[var(--muted)]">
                     <svg class="h-4 w-4 text-[var(--muted-foreground)]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10"/></svg>
                     Verifikasi Hash Publik
-                  </a>
+                  </button>
                   <button type="button" onclick="logout()" class="flex w-full items-center gap-2 rounded-md px-2.5 py-2 text-sm text-red-500 transition-colors hover:bg-red-500/10">
                     <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" x2="9" y1="12" y2="12"/></svg>
                     Keluar
@@ -194,26 +195,26 @@
       </header>
 
       <!-- Scrollable Main Content -->
-      <main id="topOverview" class="flex-1 overflow-y-auto p-4 lg:p-6 space-y-6">
+      <main id="mainScrollArea" class="flex-1 overflow-y-auto p-4 lg:p-6 space-y-6">
         <!-- Page Header -->
-        <div class="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between animate-fade-in-up">
+        <div id="pageHeaderSection" class="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between animate-fade-in-up">
           <div>
             <nav class="flex items-center gap-1.5 text-xs text-[var(--muted-foreground)]" aria-label="Breadcrumb">
               <span>Home</span>
               <span>/</span>
               <span>Supply Chain</span>
               <span>/</span>
-              <span class="font-medium text-[var(--foreground)]">Dashboard</span>
+              <span id="pageBreadcrumbCurrent" class="font-medium text-[var(--foreground)]">Dashboard</span>
             </nav>
-            <h2 class="mt-1 text-xl font-semibold tracking-tight">Monitoring Distribusi Buah &amp; Ledger</h2>
-            <p class="mt-0.5 text-sm text-[var(--muted-foreground)]">
+            <h2 id="pageTitle" class="mt-1 text-xl font-semibold tracking-tight">Monitoring Distribusi Buah &amp; Ledger</h2>
+            <p id="pageSubtitle" class="mt-0.5 text-sm text-[var(--muted-foreground)]">
               Pantau batch pengiriman hasil panen dari Perkebunan hingga Supermarket secara transparan.
             </p>
           </div>
         </div>
 
         <!-- 4 DropX Gradient Stat Cards -->
-        <section class="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+        <section id="statsSection" class="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
           <div class="gradient-primary relative overflow-hidden rounded-xl p-5 text-white animate-fade-in-up">
             <div class="absolute -right-3 -top-3 h-20 w-20 rounded-full bg-white/10"></div>
             <div class="absolute -bottom-4 -right-4 h-24 w-24 rounded-full bg-white/5"></div>
@@ -329,8 +330,73 @@
           </form>
         </section>
 
-        <!-- Daftar Batch Aktif -->
-        <div id="batchesContainer" class="space-y-6"></div>
+        <!-- Section Daftar Batch Aktif -->
+        <section id="batchesSection" class="space-y-4">
+          <div class="flex flex-wrap items-center justify-between gap-3">
+            <div class="flex items-center gap-2.5">
+              <h3 class="text-base font-semibold">Daftar Batch Aktif</h3>
+              <span id="visibleBatchCount" class="rounded-full bg-primary/10 px-2.5 py-0.5 text-xs font-semibold text-primary">0</span>
+            </div>
+            <div class="inline-flex rounded-lg border bg-[var(--muted)] p-0.5 text-xs font-medium">
+              <button type="button" id="filterAll" onclick="setStatusFilter('all')"
+                class="rounded-md bg-[var(--card)] px-3 py-1 shadow-sm text-[var(--foreground)] transition-all">
+                Semua
+              </button>
+              <button type="button" id="filterActive" onclick="setStatusFilter('active')"
+                class="rounded-md px-3 py-1 text-[var(--muted-foreground)] transition-all hover:text-[var(--foreground)]">
+                Dalam Proses
+              </button>
+              <button type="button" id="filterCompleted" onclick="setStatusFilter('completed')"
+                class="rounded-md px-3 py-1 text-[var(--muted-foreground)] transition-all hover:text-[var(--foreground)]">
+                Selesai
+              </button>
+            </div>
+          </div>
+
+          <div id="batchesContainer" class="space-y-6"></div>
+        </section>
+
+        <!-- Section Verifikasi Hash Publik (Dalam Dashboard, Tanpa Form Login/Register) -->
+        <section id="verifySection" class="hidden space-y-6 animate-fade-in-up">
+          <div class="dropx-card overflow-hidden max-w-3xl">
+            <div class="gradient-primary relative overflow-hidden p-6 text-white">
+              <div class="absolute -right-4 -top-4 h-24 w-24 rounded-full bg-white/10"></div>
+              <div class="absolute -bottom-6 -right-6 h-28 w-28 rounded-full bg-white/5"></div>
+              <div class="relative flex items-start justify-between gap-3">
+                <div>
+                  <span class="inline-flex items-center rounded-full bg-white/15 px-2.5 py-0.5 text-[11px] font-semibold">
+                    Public Ledger Audit
+                  </span>
+                  <h3 class="mt-2 text-xl font-bold">Verifikasi Hash Blockchain</h3>
+                  <p class="mt-1 text-xs text-white/80 leading-relaxed">
+                    Cek keaslian riwayat transaksi pengiriman buah secara independen menggunakan Transaction Hash.
+                  </p>
+                </div>
+                <div class="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-white/15">
+                  <svg class="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10"/><path d="m9 12 2 2 4-4"/></svg>
+                </div>
+              </div>
+            </div>
+
+            <div class="p-6 space-y-4">
+              <div class="space-y-1.5">
+                <label for="dashVerifyHashInput" class="block text-sm font-medium">Transaction Hash</label>
+                <div class="flex flex-col sm:flex-row gap-2.5">
+                  <input type="text" id="dashVerifyHashInput" placeholder="Masukkan 0x..."
+                    value="0x7a9d8532c1b4e8f9a0d2c3b4a5e6f7890123456789abcdef0123456789abcdef"
+                    class="dropx-input h-10 flex-1 px-3 py-2 font-mono text-xs">
+                  <button id="dashVerifyBtn" type="button" onclick="verifyDashboardTx()"
+                    class="flex h-10 shrink-0 items-center justify-center gap-2 rounded-lg bg-emerald-600 px-5 text-sm font-medium text-white shadow-sm transition-colors hover:bg-emerald-700 disabled:opacity-60">
+                    Verifikasi ke Ledger
+                  </button>
+                </div>
+              </div>
+
+              <div id="dashVerifyQuickList" class="space-y-2"></div>
+              <div id="dashVerifyResult" class="hidden rounded-xl border bg-[var(--muted)] p-4 text-xs leading-relaxed"></div>
+            </div>
+          </div>
+        </section>
 
         <!-- DropX Footer -->
         <footer class="mt-8 flex flex-col gap-2 border-t pt-4 text-xs text-[var(--muted-foreground)] sm:flex-row sm:items-center sm:justify-between">

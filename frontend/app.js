@@ -32,6 +32,8 @@ if (!token || !user) {
 }
 
 let allBatches = [];
+let currentView = 'overview';
+let currentStatusFilter = 'all';
 let toastTimer = null;
 let sidebarCollapsed = localStorage.getItem('ct_sidebar_collapsed') === 'true';
 
@@ -93,6 +95,110 @@ document.addEventListener('keydown', (e) => {
     document.getElementById('batchSearchInput')?.focus();
   }
 });
+
+function updateNavActiveState(view) {
+  const navMap = {
+    overview: 'navOverview',
+    create: 'navCreateBatch',
+    batches: 'navBatches',
+    verify: 'navVerify'
+  };
+  const activeClasses = ['bg-primary/10', 'text-primary'];
+  const inactiveClasses = ['hover:bg-[var(--sidebar-accent)]', 'hover:text-[var(--foreground)]'];
+
+  Object.entries(navMap).forEach(([key, id]) => {
+    const el = document.getElementById(id);
+    if (!el) return;
+    if (key === view) {
+      el.classList.add(...activeClasses);
+      el.classList.remove(...inactiveClasses);
+    } else {
+      el.classList.remove(...activeClasses);
+      el.classList.add(...inactiveClasses);
+    }
+  });
+}
+
+function setDashboardView(view) {
+  currentView = view;
+  setMobileSidebar(false);
+  updateNavActiveState(view);
+
+  const statsEl = document.getElementById('statsSection');
+  const createEl = document.getElementById('plantationCreatePanel');
+  const batchesEl = document.getElementById('batchesSection');
+  const verifyEl = document.getElementById('verifySection');
+  const crumbEl = document.getElementById('pageBreadcrumbCurrent');
+  const titleEl = document.getElementById('pageTitle');
+  const subtitleEl = document.getElementById('pageSubtitle');
+
+  const isPlantation = user?.role === 'plantation';
+
+  if (view === 'overview') {
+    statsEl?.classList.remove('hidden');
+    if (createEl) createEl.classList.toggle('hidden', !isPlantation);
+    batchesEl?.classList.remove('hidden');
+    verifyEl?.classList.add('hidden');
+    if (crumbEl) crumbEl.textContent = 'Dashboard';
+    if (titleEl) titleEl.textContent = 'Monitoring Distribusi Buah & Ledger';
+    if (subtitleEl) subtitleEl.textContent = 'Pantau batch pengiriman hasil panen dari Perkebunan hingga Supermarket secara transparan.';
+  } else if (view === 'create') {
+    statsEl?.classList.add('hidden');
+    if (createEl) createEl.classList.toggle('hidden', !isPlantation);
+    batchesEl?.classList.remove('hidden');
+    verifyEl?.classList.add('hidden');
+    if (crumbEl) crumbEl.textContent = 'Buat Batch Baru';
+    if (titleEl) titleEl.textContent = 'Buat Batch Pengiriman Baru';
+    if (subtitleEl) subtitleEl.textContent = 'Catat hasil panen buah baru dan hasilkan bukti transaksi ke ledger blockchain.';
+    setTimeout(() => document.getElementById('newTrackingNumber')?.focus(), 50);
+  } else if (view === 'batches') {
+    statsEl?.classList.add('hidden');
+    createEl?.classList.add('hidden');
+    batchesEl?.classList.remove('hidden');
+    verifyEl?.classList.add('hidden');
+    if (crumbEl) crumbEl.textContent = 'Daftar Batch Aktif';
+    if (titleEl) titleEl.textContent = 'Daftar Batch Pengiriman Aktif';
+    if (subtitleEl) subtitleEl.textContent = 'Kelola verifikasi, mutasi pengiriman, dan bukti transaksi setiap batch.';
+    applyFiltersAndRender();
+  } else if (view === 'verify') {
+    statsEl?.classList.add('hidden');
+    createEl?.classList.add('hidden');
+    batchesEl?.classList.add('hidden');
+    verifyEl?.classList.remove('hidden');
+    if (crumbEl) crumbEl.textContent = 'Verifikasi Hash Publik';
+    if (titleEl) titleEl.textContent = 'Verifikasi Hash Blockchain';
+    if (subtitleEl) subtitleEl.textContent = 'Audit keaslian catatan transaksi ledger secara langsung tanpa keluar dari dashboard.';
+    renderVerifyQuickList();
+    setTimeout(() => document.getElementById('dashVerifyHashInput')?.focus(), 50);
+  }
+
+  document.getElementById('mainScrollArea')?.scrollTo({ top: 0, behavior: 'smooth' });
+}
+
+function setStatusFilter(filter) {
+  currentStatusFilter = filter;
+  const map = {
+    all: 'filterAll',
+    active: 'filterActive',
+    completed: 'filterCompleted'
+  };
+  const activeCls = ['bg-[var(--card)]', 'shadow-sm', 'text-[var(--foreground)]'];
+  const inactiveCls = ['text-[var(--muted-foreground)]'];
+
+  Object.entries(map).forEach(([key, id]) => {
+    const el = document.getElementById(id);
+    if (!el) return;
+    if (key === filter) {
+      el.classList.add(...activeCls);
+      el.classList.remove(...inactiveCls);
+    } else {
+      el.classList.remove(...activeCls);
+      el.classList.add(...inactiveCls);
+    }
+  });
+
+  applyFiltersAndRender();
+}
 
 function escapeHtml(value) {
   return String(value ?? '')
@@ -157,6 +263,78 @@ async function copyTxHash(txHash, btn) {
   }
 }
 
+function openVerifyForHash(txHash) {
+  setDashboardView('verify');
+  const input = document.getElementById('dashVerifyHashInput');
+  if (input) input.value = txHash;
+  verifyDashboardTx();
+}
+
+function renderVerifyQuickList() {
+  const container = document.getElementById('dashVerifyQuickList');
+  if (!container) return;
+  const recentTxs = [];
+  for (const b of allBatches) {
+    for (const tx of b.transactions || []) {
+      recentTxs.push({ tracking: b.tracking_number, action: tx.action, hash: tx.tx_hash });
+    }
+  }
+  if (recentTxs.length === 0) {
+    container.innerHTML = '';
+    return;
+  }
+  const chips = recentTxs.slice(0, 6).map((t) => `
+    <button type="button" onclick="openVerifyForHash('${escapeHtml(t.hash)}')"
+      class="rounded-lg border bg-[var(--muted)] px-2.5 py-1 text-[11px] font-medium transition-colors hover:border-primary/40 hover:bg-primary/10 hover:text-primary">
+      ${escapeHtml(t.tracking)} · ${escapeHtml(t.action)}
+    </button>
+  `).join('');
+
+  container.innerHTML = `
+    <p class="text-[11px] font-semibold uppercase tracking-wider text-[var(--muted-foreground)]">Pilih Cepat TX Hash Batch:</p>
+    <div class="flex flex-wrap gap-2">${chips}</div>
+  `;
+}
+
+async function verifyDashboardTx() {
+  const input = document.getElementById('dashVerifyHashInput');
+  const box = document.getElementById('dashVerifyResult');
+  const btn = document.getElementById('dashVerifyBtn');
+  if (!input || !box || !btn) return;
+
+  const hash = input.value.trim();
+  box.classList.remove('hidden');
+
+  if (!hash) {
+    box.innerHTML = '<span class="font-bold text-red-500">INPUT KOSONG:</span> Masukkan hash transaksi terlebih dahulu.';
+    return;
+  }
+
+  btn.disabled = true;
+  btn.textContent = 'Memeriksa Ledger...';
+
+  try {
+    const res = await fetch(`/api/verify/${encodeURIComponent(hash)}`);
+    const data = await res.json();
+    if (data.valid) {
+      box.innerHTML = `<span class="inline-flex items-center gap-1 rounded-full bg-emerald-500/15 px-2.5 py-0.5 font-bold text-emerald-600 dark:text-emerald-400">VALID &amp; TERVERIFIKASI</span>
+        <div class="mt-2.5 space-y-1">
+          <div>Batch: <b>${escapeHtml(data.record.tracking_number)}</b> (${escapeHtml(data.record.total_weight_kg)} kg)</div>
+          <div>Aksi: ${escapeHtml(data.record.action)} | Block: #${escapeHtml(data.record.block_number)}</div>
+          <div>Status Ledger: ${escapeHtml(data.record.status)}</div>
+          <div>Status Batch: <b>${escapeHtml(data.record.current_batch_status)}</b></div>
+        </div>`;
+    } else {
+      box.innerHTML = `<span class="font-bold text-red-500">TIDAK DITEMUKAN:</span> ${escapeHtml(data.message || 'Hash tidak valid')}`;
+    }
+  } catch {
+    box.innerHTML = '<span class="font-bold text-red-500">ERROR:</span> Gagal menghubungi server verifikasi.';
+  } finally {
+    btn.disabled = false;
+    btn.textContent = 'Verifikasi ke Ledger';
+  }
+}
+
 function logout() {
   localStorage.removeItem('ct_token');
   localStorage.removeItem('ct_user');
@@ -195,6 +373,9 @@ function updateSummaryStats(batches) {
 
 function renderBatches(batches) {
   const container = document.getElementById('batchesContainer');
+  const countEl = document.getElementById('visibleBatchCount');
+  if (countEl) countEl.textContent = batches.length;
+
   container.innerHTML = '';
 
   if (batches.length === 0) {
@@ -231,10 +412,14 @@ function renderBatches(batches) {
 
     const txHtml = (batch.transactions || []).map((tx) => `
       <div class="rounded-lg border bg-[var(--muted)]/50 p-3 text-xs font-mono break-all">
-        <div class="flex justify-between items-center font-sans font-semibold mb-1">
+        <div class="flex flex-wrap justify-between items-center gap-2 font-sans font-semibold mb-1">
           <span class="text-primary">${escapeHtml(tx.action)}</span>
-          <div class="flex items-center gap-2">
+          <div class="flex items-center gap-1.5">
             <span class="text-[var(--muted-foreground)]">Block #${escapeHtml(tx.block_number)}</span>
+            <button type="button" onclick="openVerifyForHash('${escapeHtml(tx.tx_hash)}')"
+              class="rounded-md border border-emerald-500/30 bg-emerald-500/10 px-2 py-0.5 text-[11px] font-medium text-emerald-600 dark:text-emerald-400 transition-colors hover:bg-emerald-500/20">
+              Verifikasi
+            </button>
             <button type="button" onclick="copyTxHash('${escapeHtml(tx.tx_hash)}', this)"
               class="rounded-md border bg-[var(--card)] px-2 py-0.5 text-[11px] font-medium text-[var(--foreground)] transition-colors hover:border-primary/40 hover:text-primary">
               Salin
@@ -297,6 +482,18 @@ function renderBatches(batches) {
   });
 }
 
+function applyFiltersAndRender() {
+  const query = (document.getElementById('batchSearchInput')?.value || '').trim().toLowerCase();
+  const filtered = allBatches.filter((b) => {
+    if (currentStatusFilter === 'completed' && b.status !== 'Completed') return false;
+    if (currentStatusFilter === 'active' && b.status === 'Completed') return false;
+    if (!query) return true;
+    return [b.tracking_number, b.status, b.storage_location, b.condition_note]
+      .some((v) => String(v || '').toLowerCase().includes(query));
+  });
+  renderBatches(filtered);
+}
+
 async function loadBatches() {
   const container = document.getElementById('batchesContainer');
   try {
@@ -321,15 +518,11 @@ async function loadBatches() {
       suggestNextTrackingNumber(allBatches);
     }
 
-    const query = (document.getElementById('batchSearchInput')?.value || '').trim().toLowerCase();
-    const filtered = query
-      ? allBatches.filter((b) =>
-          [b.tracking_number, b.status, b.storage_location, b.condition_note]
-            .some((v) => String(v || '').toLowerCase().includes(query))
-        )
-      : allBatches;
+    if (currentView === 'verify') {
+      renderVerifyQuickList();
+    }
 
-    renderBatches(filtered);
+    applyFiltersAndRender();
   } catch (err) {
     container.innerHTML = `
       <div class="dropx-card border-red-500/30 bg-red-500/10 p-6 text-center space-y-3">
@@ -341,15 +534,12 @@ async function loadBatches() {
   }
 }
 
-document.getElementById('batchSearchInput')?.addEventListener('input', (e) => {
-  const query = e.target.value.trim().toLowerCase();
-  const filtered = query
-    ? allBatches.filter((b) =>
-        [b.tracking_number, b.status, b.storage_location, b.condition_note]
-          .some((v) => String(v || '').toLowerCase().includes(query))
-      )
-    : allBatches;
-  renderBatches(filtered);
+document.getElementById('batchSearchInput')?.addEventListener('input', () => {
+  if (currentView === 'verify') {
+    setDashboardView('batches');
+  } else {
+    applyFiltersAndRender();
+  }
 });
 
 function renderRoleActions(batch) {
@@ -409,7 +599,19 @@ function renderRoleActions(batch) {
     }
   }
 
-  return '';
+  const waitingInfo = {
+    Created: 'Menunggu Perkebunan mencatat panen & pengemasan.',
+    HarvestedAndPacked: 'Menunggu Perkebunan mengirim batch ke Gudang.',
+    ShippedToWarehouse: 'Batch dalam perjalanan — menunggu verifikasi penerimaan di Gudang.',
+    ReceivedAtWarehouse: 'Menunggu Gudang mengirim batch ke Supermarket.',
+    ShippedToSupermarket: 'Batch dalam perjalanan — menunggu konfirmasi penerimaan di Supermarket.',
+    Completed: 'Siklus distribusi batch selesai dan telah diverifikasi di Supermarket.'
+  };
+
+  return `<div class="rounded-xl border bg-[var(--muted)]/50 px-4 py-3 text-xs text-[var(--muted-foreground)] flex items-center justify-between gap-2">
+    <span>${escapeHtml(waitingInfo[batch.status] || 'Status batch sedang diproses.')}</span>
+    <span class="font-medium text-[var(--foreground)]">${escapeHtml(batch.status)}</span>
+  </div>`;
 }
 
 function handleStageAction(batchId, stageKey, btn) {

@@ -42,19 +42,27 @@
         </div>
       </div>
 
-      <button type="button" onclick="toggleTheme()" aria-label="Toggle theme"
-        class="flex h-9 w-9 items-center justify-center rounded-lg border bg-[var(--background)] text-[var(--muted-foreground)] transition-colors hover:border-primary/40 hover:text-primary">
-        <svg class="hidden h-4 w-4 dark:block" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2"/><path d="M12 20v2"/><path d="m4.93 4.93 1.41 1.41"/><path d="m17.66 17.66 1.41 1.41"/><path d="M2 12h2"/><path d="M20 12h2"/><path d="m6.34 17.66-1.41 1.41"/><path d="m19.07 4.93-1.41 1.41"/></svg>
-        <svg class="h-4 w-4 dark:hidden" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/></svg>
-      </button>
+      <div class="flex items-center gap-2">
+        <button type="button" id="toggleVerifyModeBtn" onclick="toggleVerifyOnlyMode()"
+          class="flex h-9 items-center gap-1.5 rounded-lg border bg-[var(--background)] px-3 text-xs font-medium text-[var(--muted-foreground)] transition-colors hover:border-primary/40 hover:text-primary">
+          <svg class="h-3.5 w-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10"/><path d="m9 12 2 2 4-4"/></svg>
+          <span id="toggleVerifyModeLabel">Verifikasi Saja</span>
+        </button>
+
+        <button type="button" onclick="toggleTheme()" aria-label="Toggle theme"
+          class="flex h-9 w-9 items-center justify-center rounded-lg border bg-[var(--background)] text-[var(--muted-foreground)] transition-colors hover:border-primary/40 hover:text-primary">
+          <svg class="hidden h-4 w-4 dark:block" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2"/><path d="M12 20v2"/><path d="m4.93 4.93 1.41 1.41"/><path d="m17.66 17.66 1.41 1.41"/><path d="M2 12h2"/><path d="M20 12h2"/><path d="m6.34 17.66-1.41 1.41"/><path d="m19.07 4.93-1.41 1.41"/></svg>
+          <svg class="h-4 w-4 dark:hidden" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/></svg>
+        </button>
+      </div>
     </div>
   </header>
 
   <!-- Main Auth & Verifier Layout -->
   <main class="flex flex-1 items-center justify-center p-4 sm:p-6">
-    <div class="grid w-full max-w-5xl gap-6 lg:grid-cols-2 animate-fade-in-up items-start">
+    <div id="authVerifierGrid" class="grid w-full max-w-5xl gap-6 lg:grid-cols-2 animate-fade-in-up items-start">
       <!-- Auth Card (Login & Register) -->
-      <section class="dropx-dropdown p-6 sm:p-8 flex flex-col justify-between">
+      <section id="authCardSection" class="dropx-dropdown p-6 sm:p-8 flex flex-col justify-between">
         <div>
           <!-- Active Session Banner (if already logged in) -->
           <div id="activeSessionBanner" class="hidden mb-5 rounded-xl border border-emerald-500/30 bg-emerald-500/10 p-3 flex items-center justify-between gap-3">
@@ -206,7 +214,7 @@
       </section>
 
       <!-- Public Hash Verifier Card -->
-      <section class="dropx-dropdown overflow-hidden flex flex-col justify-between">
+      <section id="verifierCardSection" class="dropx-dropdown overflow-hidden flex flex-col justify-between">
         <div>
           <div class="gradient-primary relative overflow-hidden p-6 text-white">
             <div class="absolute -right-4 -top-4 h-24 w-24 rounded-full bg-white/10"></div>
@@ -244,8 +252,11 @@
           </div>
         </div>
 
-        <div class="border-t bg-[var(--muted)]/50 px-6 py-4 text-xs text-[var(--muted-foreground)] sm:px-8">
-          Objek Demo: Buah-buahan Campuran (Pisang, Mangga, Jeruk, Apel - 300 kg)
+        <div class="border-t bg-[var(--muted)]/50 px-6 py-4 text-xs text-[var(--muted-foreground)] sm:px-8 flex flex-wrap items-center justify-between gap-2">
+          <span>Objek Demo: Buah-buahan Campuran (Pisang, Mangga, Jeruk, Apel - 300 kg)</span>
+          <button type="button" id="backToAuthBtn" onclick="setPublicVerifyOnly(false)" class="hidden font-semibold text-primary hover:underline">
+            &larr; Kembali ke Login / Daftar
+          </button>
         </div>
       </section>
     </div>
@@ -305,7 +316,34 @@
       }
     }
 
-    // Cek sesi aktif dan hash URL (#register)
+    let isVerifyOnlyMode = false;
+
+    function setPublicVerifyOnly(enable) {
+      isVerifyOnlyMode = enable;
+      const grid = document.getElementById('authVerifierGrid');
+      const authCard = document.getElementById('authCardSection');
+      const backBtn = document.getElementById('backToAuthBtn');
+      const label = document.getElementById('toggleVerifyModeLabel');
+
+      authCard.classList.toggle('hidden', enable);
+      backBtn.classList.toggle('hidden', !enable);
+
+      if (enable) {
+        grid.classList.remove('max-w-5xl', 'lg:grid-cols-2');
+        grid.classList.add('max-w-xl');
+        label.textContent = 'Login & Register';
+      } else {
+        grid.classList.remove('max-w-xl');
+        grid.classList.add('max-w-5xl', 'lg:grid-cols-2');
+        label.textContent = 'Verifikasi Saja';
+      }
+    }
+
+    function toggleVerifyOnlyMode() {
+      setPublicVerifyOnly(!isVerifyOnlyMode);
+    }
+
+    // Cek sesi aktif dan hash/query URL (#register / #verify / ?mode=verify)
     (function initAuthView() {
       const existingToken = localStorage.getItem('ct_token');
       const existingUser = JSON.parse(localStorage.getItem('ct_user') || 'null');
@@ -314,7 +352,10 @@
         document.getElementById('activeSessionLabel').textContent =
           `${existingUser.org_name} (${existingUser.username})`;
       }
-      if (window.location.hash === '#register') {
+      const params = new URLSearchParams(window.location.search);
+      if (window.location.hash === '#verify' || params.get('mode') === 'verify') {
+        setPublicVerifyOnly(true);
+      } else if (window.location.hash === '#register') {
         switchAuthTab('register');
       }
     })();
