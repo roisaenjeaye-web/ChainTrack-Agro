@@ -1,17 +1,15 @@
-const token = localStorage.getItem('ct_token');
-const user = JSON.parse(localStorage.getItem('ct_user') || 'null');
+let token = localStorage.getItem('ct_token');
+let user = JSON.parse(localStorage.getItem('ct_user') || 'null');
 
-if (!token || !user) {
-  window.location.href = '/index.html';
-} else {
+function refreshAuthBadges() {
+  if (!user) return;
   document.getElementById('orgBadge').textContent = `${user.org_name} (${user.role.toUpperCase()})`;
   document.getElementById('walletBadge').textContent = `Wallet: ${user.wallet}`;
-
   const dropdownOrgEl = document.getElementById('dropdownOrgName');
   const dropdownWalletEl = document.getElementById('dropdownWallet');
   const avatarInitialsEl = document.getElementById('userAvatarInitials');
   if (dropdownOrgEl) dropdownOrgEl.textContent = `${user.org_name} (${user.role.toUpperCase()})`;
-  if (dropdownWalletEl) dropdownWalletEl.textContent = user.wallet || '';
+  if (dropdownWalletEl) dropdownWalletEl.textContent = user.email ? `${user.email} · ${user.wallet || ''}` : (user.wallet || '');
   if (avatarInitialsEl && user.org_name) {
     const initials = user.org_name
       .split(/\s+/)
@@ -20,6 +18,12 @@ if (!token || !user) {
       .join('');
     avatarInitialsEl.textContent = initials || 'CT';
   }
+}
+
+if (!token || !user) {
+  window.location.href = '/index.html';
+} else {
+  refreshAuthBadges();
 
   if (user.role === 'plantation') {
     document.getElementById('plantationCreatePanel').classList.remove('hidden');
@@ -29,6 +33,10 @@ if (!token || !user) {
       dateInput.value = new Date().toISOString().slice(0, 10);
     }
     initDefaultBatchItems();
+  }
+
+  if (user.role === 'admin') {
+    document.getElementById('navAdmin')?.classList.remove('hidden');
   }
 }
 
@@ -91,9 +99,12 @@ function initDefaultBatchItems() {
 let allBatches = [];
 let currentView = 'overview';
 let currentStatusFilter = 'all';
+let currentBatchScope = 'all';
 let toastTimer = null;
 let fruitChartInstance = null;
 let statusChartInstance = null;
+let dashboardMapInstance = null;
+let ftfMapInstance = null;
 let sidebarCollapsed = localStorage.getItem('ct_sidebar_collapsed') === 'true';
 
 function applySidebarCollapse() {
@@ -138,7 +149,13 @@ function toggleFullscreen() {
 }
 
 function toggleUserMenu() {
+  document.getElementById('notifDropdown')?.classList.add('hidden');
   document.getElementById('userMenuDropdown')?.classList.toggle('hidden');
+}
+
+function toggleNotifications() {
+  document.getElementById('userMenuDropdown')?.classList.add('hidden');
+  document.getElementById('notifDropdown')?.classList.toggle('hidden');
 }
 
 document.addEventListener('click', (e) => {
@@ -146,6 +163,11 @@ document.addEventListener('click', (e) => {
   const btn = document.getElementById('userMenuBtn');
   if (dropdown && btn && !dropdown.contains(e.target) && !btn.contains(e.target)) {
     dropdown.classList.add('hidden');
+  }
+  const nDrop = document.getElementById('notifDropdown');
+  const nBtn = document.getElementById('notifBtn');
+  if (nDrop && nBtn && !nDrop.contains(e.target) && !nBtn.contains(e.target)) {
+    nDrop.classList.add('hidden');
   }
 });
 
@@ -156,6 +178,8 @@ document.addEventListener('keydown', (e) => {
   }
   if (e.key === 'Escape') {
     closeQrModal();
+    closeProfileModal();
+    document.getElementById('docPreviewModal')?.classList.add('hidden');
   }
 });
 
@@ -165,7 +189,8 @@ function updateNavActiveState(view) {
     create: 'navCreateBatch',
     batches: 'navBatches',
     verify: 'navVerify',
-    farmtofork: 'navFarmToFork'
+    farmtofork: 'navFarmToFork',
+    admin: 'navAdmin'
   };
   const activeClasses = ['bg-primary/10', 'text-primary'];
   const inactiveClasses = ['hover:bg-[var(--sidebar-accent)]', 'hover:text-[var(--foreground)]'];
@@ -210,6 +235,7 @@ function setDashboardView(view, selectedTracking = null) {
   const batchesEl = document.getElementById('batchesSection');
   const verifyEl = document.getElementById('verifySection');
   const ftfEl = document.getElementById('farmToForkSection');
+  const adminEl = document.getElementById('adminSection');
   const crumbEl = document.getElementById('pageBreadcrumbCurrent');
   const titleEl = document.getElementById('pageTitle');
   const subtitleEl = document.getElementById('pageSubtitle');
@@ -221,6 +247,7 @@ function setDashboardView(view, selectedTracking = null) {
     createEl?.classList.add('hidden');
     batchesEl?.classList.add('hidden');
     ftfEl?.classList.add('hidden');
+    adminEl?.classList.add('hidden');
     verifyEl?.classList.remove('hidden');
     if (crumbEl) crumbEl.textContent = 'Verifikasi Hash Publik';
     if (titleEl) titleEl.textContent = 'Verifikasi Hash Blockchain';
@@ -236,11 +263,27 @@ function setDashboardView(view, selectedTracking = null) {
     createEl?.classList.add('hidden');
     batchesEl?.classList.add('hidden');
     verifyEl?.classList.add('hidden');
+    adminEl?.classList.add('hidden');
     ftfEl?.classList.remove('hidden');
     if (crumbEl) crumbEl.textContent = 'Farm-to-Fork QR';
     if (titleEl) titleEl.textContent = 'Farm-to-Fork Traceability & QR Label';
     if (subtitleEl) subtitleEl.textContent = 'Pratinjau halaman jejak digital produk langsung di dashboard atau buka versi publik untuk scan QR.';
     populateFarmToForkSelect(selectedTracking);
+    scrollMainToTarget(null);
+    return;
+  }
+
+  if (view === 'admin') {
+    statsEl?.classList.add('hidden');
+    createEl?.classList.add('hidden');
+    batchesEl?.classList.add('hidden');
+    verifyEl?.classList.add('hidden');
+    ftfEl?.classList.add('hidden');
+    adminEl?.classList.remove('hidden');
+    if (crumbEl) crumbEl.textContent = 'Kelola Organisasi';
+    if (titleEl) titleEl.textContent = 'Tata Kelola Organisasi Jaringan';
+    if (subtitleEl) subtitleEl.textContent = 'Setujui, aktifkan, atau nonaktifkan node organisasi pada jaringan ChainTrack Agro.';
+    loadAdminUsers();
     scrollMainToTarget(null);
     return;
   }
@@ -251,6 +294,7 @@ function setDashboardView(view, selectedTracking = null) {
   batchesEl?.classList.remove('hidden');
   verifyEl?.classList.add('hidden');
   ftfEl?.classList.add('hidden');
+  adminEl?.classList.add('hidden');
 
   if (crumbEl) crumbEl.textContent = 'Dashboard';
   if (titleEl) titleEl.textContent = 'Monitoring Distribusi Buah & Ledger';
@@ -260,6 +304,7 @@ function setDashboardView(view, selectedTracking = null) {
 
   if (view === 'overview') {
     scrollMainToTarget(null);
+    setTimeout(() => dashboardMapInstance?.invalidateSize?.(), 200);
   } else if (view === 'create') {
     scrollMainToTarget(isPlantation ? createEl : batchesEl);
     flashSectionHighlight(isPlantation ? createEl : batchesEl);
@@ -272,7 +317,7 @@ function setDashboardView(view, selectedTracking = null) {
 }
 
 document.getElementById('mainScrollArea')?.addEventListener('scroll', () => {
-  if (currentView === 'verify' || currentView === 'farmtofork' || Date.now() < suppressScrollSpyUntil) return;
+  if (currentView === 'verify' || currentView === 'farmtofork' || currentView === 'admin' || Date.now() < suppressScrollSpyUntil) return;
   const scrollArea = document.getElementById('mainScrollArea');
   const createEl = document.getElementById('plantationCreatePanel');
   const batchesEl = document.getElementById('batchesSection');
@@ -342,11 +387,29 @@ function renderFarmToForkInDashboard(trackingNumber) {
     publicEl.href = publicUrl;
   }
 
-  const currentIdx = Math.max(0, FTF_STAGES.findIndex((s) => s.key === batch.status));
+  const currentIdx = FTF_STAGES.findIndex((s) => s.key === batch.status);
+  const isTerminalIssue = batch.status === 'Rejected' || batch.status === 'Recalled';
   const integrity = batch.integrity || { verified: true, tampered: false };
 
+  const issueBannerHtml = isTerminalIssue
+    ? `
+      <div class="dropx-card p-5 border border-red-500/40 bg-red-500/10 flex flex-wrap items-center justify-between gap-4">
+        <div>
+          <h4 class="text-sm font-bold text-red-600 dark:text-red-400">
+            ${batch.status === 'Rejected' ? 'Peringatan: Batch Ditolak (Rejected)' : 'Peringatan: Penarikan Produk (Recalled)'}
+          </h4>
+          <p class="text-xs text-[var(--muted-foreground)] mt-0.5">
+            Siklus distribusi batch ini dihentikan oleh node terkait. Periksa riwayat distribusi di bawah untuk alasan detail.
+          </p>
+        </div>
+        <span class="rounded-full border border-red-500/40 bg-red-500/15 px-3 py-1 text-xs font-bold text-red-600 dark:text-red-400">
+          ${escapeHtml(batch.status)}
+        </span>
+      </div>`
+    : '';
+
   const stepperHtml = FTF_STAGES.map((stage, idx) => {
-    const done = idx <= currentIdx;
+    const done = !isTerminalIssue && currentIdx >= 0 && idx <= currentIdx;
     return `
       <div class="flex flex-col items-center text-center">
         <div class="flex h-8 w-8 items-center justify-center rounded-full text-xs font-bold border ${
@@ -396,7 +459,10 @@ function renderFarmToForkInDashboard(trackingNumber) {
       <div class="rounded-lg border bg-[var(--muted)]/40 p-3 text-xs space-y-1">
         <div class="flex items-center justify-between gap-2">
           <span class="font-semibold">${escapeHtml(d.doc_name)}</span>
-          <span class="rounded-md bg-primary/10 px-2 py-0.5 text-[11px] font-medium text-primary">${escapeHtml(d.doc_type)}</span>
+          <div class="flex items-center gap-1.5 shrink-0">
+            ${d.file_data ? `<button type="button" onclick="openDocPreviewModal(${batch.id}, ${d.id})" class="rounded-md border border-emerald-500/30 bg-emerald-500/10 px-2 py-0.5 text-[11px] font-medium text-emerald-600 dark:text-emerald-400 hover:bg-emerald-500/20">Pratinjau</button>` : ''}
+            <span class="rounded-md bg-primary/10 px-2 py-0.5 text-[11px] font-medium text-primary">${escapeHtml(d.doc_type)}</span>
+          </div>
         </div>
         <p class="text-[11px] text-[var(--muted-foreground)]">${escapeHtml(d.notes || '-')} &bull; Oleh ${escapeHtml(d.uploaded_by)}</p>
         <p class="font-mono text-[10px] text-[var(--muted-foreground)] break-all">${escapeHtml(d.file_hash)}</p>
@@ -414,6 +480,8 @@ function renderFarmToForkInDashboard(trackingNumber) {
   `).join('');
 
   content.innerHTML = `
+    ${issueBannerHtml}
+
     <div class="dropx-card p-5 border ${integrity.tampered ? 'border-red-500/40 bg-red-500/10' : 'border-emerald-500/40 bg-emerald-500/10'} flex flex-wrap items-center justify-between gap-4">
       <div class="flex items-center gap-3">
         <div class="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl ${integrity.tampered ? 'bg-red-500 text-white' : 'bg-emerald-600 text-white'}">
@@ -428,9 +496,15 @@ function renderFarmToForkInDashboard(trackingNumber) {
           </p>
         </div>
       </div>
-      <span class="rounded-full bg-[var(--card)] border px-3 py-1 font-mono text-[11px]">
-        ${escapeHtml((integrity.computedSeal || '').slice(0, 22))}...
-      </span>
+      <div class="flex flex-wrap items-center gap-2">
+        <span class="rounded-full bg-[var(--card)] border px-3 py-1 font-mono text-[11px]">
+          ${escapeHtml((integrity.computedSeal || '').slice(0, 22))}...
+        </span>
+        <button type="button" onclick="printBatchReport('${escapeHtml(batch.tracking_number)}')"
+          class="rounded-lg border bg-[var(--card)] px-3 py-1 text-xs font-medium hover:border-primary/40 hover:text-primary">
+          Cetak Sertifikat
+        </button>
+      </div>
     </div>
 
     <div class="dropx-card p-6 grid gap-6 md:grid-cols-[1fr_auto] items-center">
@@ -477,6 +551,11 @@ function renderFarmToForkInDashboard(trackingNumber) {
     </div>
 
     <div class="dropx-card p-6 space-y-3">
+      <h4 class="text-xs font-semibold uppercase tracking-wider text-[var(--muted-foreground)]">Peta Rute Distribusi Geospasial</h4>
+      <div id="ftfRouteMap" class="h-64 w-full rounded-xl border bg-[var(--muted)]/30 z-0"></div>
+    </div>
+
+    <div class="dropx-card p-6 space-y-3">
       <h4 class="text-xs font-semibold uppercase tracking-wider text-[var(--muted-foreground)]">Komposisi &amp; Rekonsiliasi Berat (${(batch.items || []).length} Barang)</h4>
       <div class="grid grid-cols-2 md:grid-cols-4 gap-3">${itemsHtml}</div>
     </div>
@@ -497,6 +576,8 @@ function renderFarmToForkInDashboard(trackingNumber) {
       <div class="space-y-3 pl-1">${historyHtml}</div>
     </div>
   `;
+
+  renderFtfRouteMap(batch);
 }
 
 function setStatusFilter(filter) {
@@ -547,6 +628,9 @@ function getStatusBadgeClass(status) {
   switch (status) {
     case 'Completed':
       return 'bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 border-emerald-500/30';
+    case 'Rejected':
+    case 'Recalled':
+      return 'bg-red-500/15 text-red-600 dark:text-red-400 border-red-500/30';
     case 'ShippedToWarehouse':
     case 'ShippedToSupermarket':
       return 'bg-sky-500/15 text-sky-600 dark:text-sky-400 border-sky-500/30';
@@ -843,7 +927,7 @@ function renderAnalyticsCharts(batches) {
         datasets: [
           {
             data: statusData.length ? statusData : [1],
-            backgroundColor: ['#f59e0b', '#6366f1', '#06b6d4', '#8b5cf6', '#3b82f6', '#10b981'],
+            backgroundColor: ['#f59e0b', '#6366f1', '#06b6d4', '#8b5cf6', '#3b82f6', '#10b981', '#ef4444', '#dc2626'],
             borderWidth: 0
           }
         ]
@@ -954,6 +1038,15 @@ async function submitTelemetry(e, batchId) {
   }
 }
 
+function readFileAsDataUrl(file) {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(String(reader.result || ''));
+    reader.onerror = () => reject(new Error('Gagal membaca file'));
+    reader.readAsDataURL(file);
+  });
+}
+
 async function submitDocument(e, batchId) {
   e.preventDefault();
   const docType = document.getElementById(`docType_${batchId}`)?.value;
@@ -964,11 +1057,22 @@ async function submitDocument(e, batchId) {
 
   let docName = docNameInput?.value.trim() || '';
   let fileHash = '';
+  let fileData = null;
 
   const selectedFile = fileInput?.files?.[0];
   if (selectedFile) {
     if (!docName) docName = selectedFile.name;
     fileHash = await computeFileSha256(selectedFile);
+    const allowedMime = /^(image\/(png|jpeg|jpg|webp|gif)|application\/pdf)$/i;
+    if (selectedFile.size <= 512000 && allowedMime.test(selectedFile.type)) {
+      try {
+        fileData = await readFileAsDataUrl(selectedFile);
+      } catch {
+        fileData = null;
+      }
+    } else if (selectedFile.size > 512000) {
+      showToast('Ukuran file > 500KB: hanya hash SHA-256 yang dicatat ke ledger (tanpa pratinjau).');
+    }
   }
 
   if (!docName) {
@@ -988,7 +1092,7 @@ async function submitDocument(e, batchId) {
         'Content-Type': 'application/json',
         Authorization: `Bearer ${token}`
       },
-      body: JSON.stringify({ doc_type: docType, doc_name: docName, file_hash: fileHash, notes })
+      body: JSON.stringify({ doc_type: docType, doc_name: docName, file_hash: fileHash, file_data: fileData, notes })
     });
     if (res.status === 401) { logout(); return; }
     const data = await res.json();
@@ -1087,7 +1191,10 @@ function renderBatches(batches) {
           <div class="rounded-lg border bg-[var(--muted)]/40 px-3 py-2 text-xs space-y-0.5">
             <div class="flex items-center justify-between gap-2">
               <span class="font-semibold truncate">${escapeHtml(d.doc_name)}</span>
-              <span class="rounded bg-primary/10 px-1.5 py-0.5 text-[10px] font-semibold text-primary shrink-0">${escapeHtml(d.doc_type)}</span>
+              <div class="flex items-center gap-1.5 shrink-0">
+                ${d.file_data ? `<button type="button" onclick="openDocPreviewModal(${batch.id}, ${d.id})" class="rounded bg-emerald-500/10 border border-emerald-500/30 px-1.5 py-0.5 text-[10px] font-semibold text-emerald-600 dark:text-emerald-400 hover:bg-emerald-500/20">Pratinjau</button>` : ''}
+                <span class="rounded bg-primary/10 px-1.5 py-0.5 text-[10px] font-semibold text-primary">${escapeHtml(d.doc_type)}</span>
+              </div>
             </div>
             <p class="font-mono text-[10px] text-[var(--muted-foreground)] truncate">${escapeHtml(d.file_hash)}</p>
           </div>
@@ -1172,6 +1279,11 @@ function renderBatches(batches) {
               class="inline-flex items-center gap-1 rounded-lg border bg-[var(--muted)] px-2.5 py-1 text-xs font-medium transition-colors hover:border-primary/40 hover:text-primary">
               Publik &nearr;
             </a>
+            <button type="button" onclick="printBatchReport('${escapeHtml(batch.tracking_number)}')"
+              title="Cetak Waybill / Sertifikat"
+              class="inline-flex items-center gap-1 rounded-lg border bg-[var(--muted)] px-2.5 py-1 text-xs font-medium transition-colors hover:border-primary/40 hover:text-primary">
+              Cetak
+            </button>
           </div>
         </div>
       </div>
@@ -1256,7 +1368,7 @@ function applyFiltersAndRender() {
   const query = (document.getElementById('batchSearchInput')?.value || '').trim().toLowerCase();
   const filtered = allBatches.filter((b) => {
     if (currentStatusFilter === 'completed' && b.status !== 'Completed') return false;
-    if (currentStatusFilter === 'active' && b.status === 'Completed') return false;
+    if (currentStatusFilter === 'active' && ['Completed', 'Rejected', 'Recalled'].includes(b.status)) return false;
     if (!query) return true;
     return [b.tracking_number, b.status, b.storage_location, b.condition_note, b.plantation_name, b.warehouse_name, b.supermarket_name]
       .some((v) => String(v || '').toLowerCase().includes(query));
@@ -1267,7 +1379,7 @@ function applyFiltersAndRender() {
 async function loadBatches() {
   const container = document.getElementById('batchesContainer');
   try {
-    const res = await fetch('/api/batches', {
+    const res = await fetch(`/api/batches?scope=${encodeURIComponent(currentBatchScope)}`, {
       headers: { Authorization: `Bearer ${token}` }
     });
 
@@ -1284,6 +1396,8 @@ async function loadBatches() {
     allBatches = batches;
     updateSummaryStats(allBatches);
     renderAnalyticsCharts(allBatches);
+    renderDashboardRouteMap(allBatches);
+    loadNotifications();
 
     if (user.role === 'plantation') {
       suggestNextTrackingNumber(allBatches);
@@ -1293,6 +1407,8 @@ async function loadBatches() {
       renderVerifyQuickList();
     } else if (currentView === 'farmtofork') {
       populateFarmToForkSelect();
+    } else if (currentView === 'admin' && user.role === 'admin') {
+      loadAdminUsers();
     }
 
     applyFiltersAndRender();
@@ -1308,7 +1424,7 @@ async function loadBatches() {
 }
 
 document.getElementById('batchSearchInput')?.addEventListener('input', () => {
-  if (currentView === 'verify' || currentView === 'farmtofork') {
+  if (currentView === 'verify' || currentView === 'farmtofork' || currentView === 'admin') {
     setDashboardView('batches');
   } else {
     applyFiltersAndRender();
@@ -1339,26 +1455,64 @@ function renderVerifyInputsHtml(batch) {
   `;
 }
 
+function renderEmergencyExceptionHtml(batch) {
+  if (batch.status === 'Rejected' || batch.status === 'Recalled') return '';
+  const canReject = batch.status !== 'Completed' && ['warehouse', 'supermarket', 'admin'].includes(user?.role);
+  const canRecall = ['plantation', 'warehouse', 'supermarket', 'admin'].includes(user?.role);
+  if (!canReject && !canRecall) return '';
+
+  return `
+    <div class="mt-2 pt-2 border-t border-dashed border-[var(--border)] space-y-2">
+      <div class="flex flex-wrap items-center justify-between gap-2 text-[11px]">
+        <span class="text-[var(--muted-foreground)]">Penanganan Eksepsi Mutu / Penarikan:</span>
+        <div class="flex flex-wrap gap-1.5">
+          ${canReject ? `<button type="button" onclick="toggleRejectBox(${batch.id}, 'Rejected')" class="rounded-md border border-red-500/30 bg-red-500/10 px-2.5 py-1 font-medium text-red-600 dark:text-red-400 hover:bg-red-500/20">Tolak Batch (Reject)</button>` : ''}
+          ${canRecall ? `<button type="button" onclick="toggleRejectBox(${batch.id}, 'Recalled')" class="rounded-md border border-amber-500/35 bg-amber-500/10 px-2.5 py-1 font-medium text-amber-700 dark:text-amber-400 hover:bg-amber-500/20">Tarik Produk (Recall)</button>` : ''}
+        </div>
+      </div>
+      <div id="rejectBox_${batch.id}" class="hidden rounded-lg border border-red-500/30 bg-red-500/5 p-3 space-y-2">
+        <p id="rejectModeLabel_${batch.id}" class="text-xs font-semibold text-red-600 dark:text-red-400">Alasan Eksepsi</p>
+        <input type="text" id="rejectReason_${batch.id}" placeholder="Contoh: Suhu di atas batas aman / buah rusak berat saat inspeksi"
+          class="dropx-input h-8 w-full px-2.5 text-xs">
+        <div class="flex justify-end gap-2">
+          <button type="button" onclick="toggleSectionEl('rejectBox_${batch.id}')" class="rounded-md border px-2.5 py-1 text-[11px] font-medium hover:bg-[var(--muted)]">Batal</button>
+          <button type="button" id="rejectConfirmBtn_${batch.id}" onclick="submitRejectOrRecall(${batch.id}, this)"
+            class="rounded-md bg-red-600 hover:bg-red-700 px-3 py-1 text-[11px] font-semibold text-white">
+            Konfirmasi ke Ledger
+          </button>
+        </div>
+      </div>
+    </div>
+  `;
+}
+
 function renderRoleActions(batch) {
   const weightLabel = `${Number(batch.total_weight_kg)} kg`;
+  const emergencyHtml = renderEmergencyExceptionHtml(batch);
 
   if (user.role === 'plantation') {
     if (batch.status === 'Created') {
-      return `<div class="rounded-xl border border-primary/25 bg-primary/5 p-4 flex flex-wrap items-center justify-between gap-3">
-        <span class="text-sm font-medium">Tahap 1: Catat proses panen &amp; pengemasan sebelum pengiriman.</span>
-        <button type="button" onclick="handleStageAction(${batch.id}, 'harvested', this)"
-          class="h-9 px-4 bg-primary hover:bg-primary-600 disabled:opacity-60 text-white font-medium rounded-lg text-xs shadow-sm transition-colors">
-          Catat Panen &amp; Pengemasan
-        </button>
+      return `<div class="rounded-xl border border-primary/25 bg-primary/5 p-4 space-y-2">
+        <div class="flex flex-wrap items-center justify-between gap-3">
+          <span class="text-sm font-medium">Tahap 1: Catat proses panen &amp; pengemasan sebelum pengiriman.</span>
+          <button type="button" onclick="handleStageAction(${batch.id}, 'harvested', this)"
+            class="h-9 px-4 bg-primary hover:bg-primary-600 disabled:opacity-60 text-white font-medium rounded-lg text-xs shadow-sm transition-colors">
+            Catat Panen &amp; Pengemasan
+          </button>
+        </div>
+        ${emergencyHtml}
       </div>`;
     }
     if (batch.status === 'HarvestedAndPacked') {
-      return `<div class="rounded-xl border border-amber-500/25 bg-amber-500/10 p-4 flex flex-wrap items-center justify-between gap-3">
-        <span class="text-sm font-medium">Tahap 2: Kirim batch ke ${escapeHtml(batch.warehouse_name)}.</span>
-        <button type="button" onclick="handleStageAction(${batch.id}, 'ship_warehouse', this)"
-          class="h-9 px-4 bg-amber-500 hover:bg-amber-600 disabled:opacity-60 text-white font-medium rounded-lg text-xs shadow-sm transition-colors">
-          Kirim Batch ke Gudang
-        </button>
+      return `<div class="rounded-xl border border-amber-500/25 bg-amber-500/10 p-4 space-y-2">
+        <div class="flex flex-wrap items-center justify-between gap-3">
+          <span class="text-sm font-medium">Tahap 2: Kirim batch ke ${escapeHtml(batch.warehouse_name)}.</span>
+          <button type="button" onclick="handleStageAction(${batch.id}, 'ship_warehouse', this)"
+            class="h-9 px-4 bg-amber-500 hover:bg-amber-600 disabled:opacity-60 text-white font-medium rounded-lg text-xs shadow-sm transition-colors">
+            Kirim Batch ke Gudang
+          </button>
+        </div>
+        ${emergencyHtml}
       </div>`;
     }
   }
@@ -1374,15 +1528,19 @@ function renderRoleActions(batch) {
           </button>
         </div>
         ${renderVerifyInputsHtml(batch)}
+        ${emergencyHtml}
       </div>`;
     }
     if (batch.status === 'ReceivedAtWarehouse') {
-      return `<div class="rounded-xl border border-amber-500/25 bg-amber-500/10 p-4 flex flex-wrap items-center justify-between gap-3">
-        <span class="text-sm font-medium">Tahap 4: Kirim batch dari Cold Storage Zone B-04 ke ${escapeHtml(batch.supermarket_name)}.</span>
-        <button type="button" onclick="handleStageAction(${batch.id}, 'ship_supermarket', this)"
-          class="h-9 px-4 bg-amber-500 hover:bg-amber-600 disabled:opacity-60 text-white font-medium rounded-lg text-xs shadow-sm transition-colors">
-          Kirim ke Supermarket
-        </button>
+      return `<div class="rounded-xl border border-amber-500/25 bg-amber-500/10 p-4 space-y-2">
+        <div class="flex flex-wrap items-center justify-between gap-3">
+          <span class="text-sm font-medium">Tahap 4: Kirim batch dari Cold Storage Zone B-04 ke ${escapeHtml(batch.supermarket_name)}.</span>
+          <button type="button" onclick="handleStageAction(${batch.id}, 'ship_supermarket', this)"
+            class="h-9 px-4 bg-amber-500 hover:bg-amber-600 disabled:opacity-60 text-white font-medium rounded-lg text-xs shadow-sm transition-colors">
+            Kirim ke Supermarket
+          </button>
+        </div>
+        ${emergencyHtml}
       </div>`;
     }
   }
@@ -1398,8 +1556,20 @@ function renderRoleActions(batch) {
           </button>
         </div>
         ${renderVerifyInputsHtml(batch)}
+        ${emergencyHtml}
       </div>`;
     }
+  }
+
+  if (batch.status === 'Rejected' || batch.status === 'Recalled') {
+    const reason = batch.histories?.[0]?.notes || 'Tidak ada catatan tambahan.';
+    return `<div class="rounded-xl border border-red-500/35 bg-red-500/10 px-4 py-3 text-xs text-red-600 dark:text-red-400 space-y-1">
+      <div class="flex items-center justify-between gap-2 font-bold">
+        <span>${batch.status === 'Rejected' ? 'BATCH DITOLAK (REJECTED)' : 'PENARIKAN PRODUK (RECALLED)'}</span>
+        <span>${escapeHtml(batch.status)}</span>
+      </div>
+      <p class="text-[var(--foreground)]">Keterangan: ${escapeHtml(reason)}</p>
+    </div>`;
   }
 
   const waitingInfo = {
@@ -1411,9 +1581,12 @@ function renderRoleActions(batch) {
     Completed: `Siklus distribusi batch selesai dan telah diverifikasi di ${batch.supermarket_name}.`
   };
 
-  return `<div class="rounded-xl border bg-[var(--muted)]/50 px-4 py-3 text-xs text-[var(--muted-foreground)] flex items-center justify-between gap-2">
-    <span>${escapeHtml(waitingInfo[batch.status] || 'Status batch sedang diproses.')}</span>
-    <span class="font-medium text-[var(--foreground)]">${escapeHtml(batch.status)}</span>
+  return `<div class="rounded-xl border bg-[var(--muted)]/50 px-4 py-3 text-xs text-[var(--muted-foreground)] space-y-2">
+    <div class="flex items-center justify-between gap-2">
+      <span>${escapeHtml(waitingInfo[batch.status] || 'Status batch sedang diproses.')}</span>
+      <span class="font-medium text-[var(--foreground)]">${escapeHtml(batch.status)}</span>
+    </div>
+    ${emergencyHtml}
   </div>`;
 }
 
@@ -1582,7 +1755,562 @@ document.getElementById('createBatchForm')?.addEventListener('submit', async (e)
   }
 });
 
+const pendingRejectMode = {};
+
+function toggleRejectBox(batchId, mode) {
+  const box = document.getElementById(`rejectBox_${batchId}`);
+  const label = document.getElementById(`rejectModeLabel_${batchId}`);
+  if (!box) return;
+  pendingRejectMode[batchId] = mode;
+  box.classList.remove('hidden');
+  if (label) {
+    label.textContent = mode === 'Rejected'
+      ? 'Konfirmasi Penolakan Batch (Rejected) — Dicatat Permanen ke Ledger'
+      : 'Konfirmasi Penarikan Produk (Recalled) — Dicatat Permanen ke Ledger';
+  }
+  document.getElementById(`rejectReason_${batchId}`)?.focus();
+}
+
+function submitRejectOrRecall(batchId, btn) {
+  const mode = pendingRejectMode[batchId] || 'Rejected';
+  const reason = (document.getElementById(`rejectReason_${batchId}`)?.value || '').trim();
+  if (reason.length < 5) {
+    showToast('Mohon isi alasan penolakan/penarikan minimal 5 karakter.', true);
+    return;
+  }
+  const location = user?.org_name || 'Inspeksi Mutu';
+  const storage = mode === 'Rejected' ? 'Ditolak di Node Penerima' : 'Status Recall Aktif';
+  return updateStatus(batchId, mode, location, reason, storage, null, btn);
+}
+
+function setBatchScope(scope) {
+  currentBatchScope = scope === 'mine' ? 'mine' : 'all';
+  const activeCls = ['bg-[var(--card)]', 'shadow-sm', 'text-[var(--foreground)]'];
+  const inactiveCls = ['text-[var(--muted-foreground)]'];
+
+  const allEl = document.getElementById('scopeAll');
+  const mineEl = document.getElementById('scopeMine');
+  [
+    ['all', allEl],
+    ['mine', mineEl]
+  ].forEach(([key, el]) => {
+    if (!el) return;
+    if (key === currentBatchScope) {
+      el.classList.add(...activeCls);
+      el.classList.remove(...inactiveCls);
+    } else {
+      el.classList.remove(...activeCls);
+      el.classList.add(...inactiveCls);
+    }
+  });
+
+  loadBatches();
+}
+
+async function exportBatchesCsv() {
+  try {
+    const res = await fetch(`/api/batches/export/csv?scope=${encodeURIComponent(currentBatchScope)}`, {
+      headers: { Authorization: `Bearer ${token}` }
+    });
+    if (res.status === 401) { logout(); return; }
+    if (!res.ok) {
+      const err = await res.json().catch(() => ({}));
+      throw new Error(err.error || 'Gagal mengekspor laporan CSV.');
+    }
+    const blob = await res.blob();
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `chaintrack-batches-${currentBatchScope}-${new Date().toISOString().slice(0, 10)}.csv`;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    URL.revokeObjectURL(url);
+    showToast('Laporan CSV berhasil diunduh.');
+  } catch (err) {
+    showToast(err.message || 'Gagal mengunduh CSV.', true);
+  }
+}
+
+async function loadNotifications() {
+  const listEl = document.getElementById('notifList');
+  const dotEl = document.getElementById('notifDot');
+  if (!token) return;
+
+  try {
+    const res = await fetch('/api/notifications', {
+      headers: { Authorization: `Bearer ${token}` }
+    });
+    if (!res.ok) return;
+    const data = await res.json();
+    const items = Array.isArray(data.notifications) ? data.notifications : [];
+    const unreadCount = Number(data.unreadCount || 0);
+
+    if (dotEl) {
+      dotEl.classList.toggle('hidden', unreadCount <= 0);
+    }
+
+    if (listEl) {
+      if (items.length === 0) {
+        listEl.innerHTML = '<div class="px-4 py-6 text-center text-xs text-[var(--muted-foreground)]">Belum ada notifikasi aktivitas rantai pasok.</div>';
+      } else {
+        listEl.innerHTML = items.map((n) => {
+          const isAlert = ['ALERT', 'RECALL', 'REJECT'].includes(String(n.type || '').toUpperCase());
+          return `
+            <div class="px-4 py-3 border-b last:border-b-0 ${n.is_read ? 'opacity-75' : 'bg-primary/5'} hover:bg-[var(--muted)]/60 transition-colors">
+              <div class="flex items-start justify-between gap-2">
+                <span class="inline-flex items-center rounded px-1.5 py-0.5 text-[10px] font-bold ${
+                  isAlert ? 'bg-red-500/15 text-red-600 dark:text-red-400' : 'bg-primary/15 text-primary'
+                }">${escapeHtml(n.type || 'INFO')}</span>
+                <span class="text-[10px] text-[var(--muted-foreground)]">${formatTimestamp(n.created_at)}</span>
+              </div>
+              <p class="mt-1 text-xs font-semibold">${escapeHtml(n.title)}</p>
+              <p class="mt-0.5 text-[11px] text-[var(--muted-foreground)]">${escapeHtml(n.message)}</p>
+              ${n.tracking_number ? `<button type="button" onclick="document.getElementById('notifDropdown')?.classList.add('hidden'); setDashboardView('farmtofork', '${escapeHtml(n.tracking_number)}')" class="mt-1.5 text-[11px] font-semibold text-primary hover:underline">Lihat ${escapeHtml(n.tracking_number)} &rarr;</button>` : ''}
+            </div>
+          `;
+        }).join('');
+      }
+    }
+  } catch {
+    // Non-fatal
+  }
+}
+
+async function markNotificationsRead() {
+  try {
+    const res = await fetch('/api/notifications/read', {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${token}` }
+    });
+    if (res.ok) {
+      await loadNotifications();
+    }
+  } catch {
+    // Non-fatal
+  }
+}
+
+function openProfileModal() {
+  document.getElementById('userMenuDropdown')?.classList.add('hidden');
+  if (document.getElementById('profOrgName')) document.getElementById('profOrgName').value = user?.org_name || '';
+  if (document.getElementById('profLocation')) document.getElementById('profLocation').value = user?.location || '';
+  if (document.getElementById('profLat')) document.getElementById('profLat').value = user?.latitude ?? '';
+  if (document.getElementById('profLng')) document.getElementById('profLng').value = user?.longitude ?? '';
+
+  const modal = document.getElementById('profileModal');
+  if (modal) {
+    modal.classList.remove('hidden');
+    modal.classList.add('flex');
+  }
+}
+
+function closeProfileModal() {
+  const modal = document.getElementById('profileModal');
+  if (modal) {
+    modal.classList.add('hidden');
+    modal.classList.remove('flex');
+  }
+}
+
+document.getElementById('profileForm')?.addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const btn = document.getElementById('saveProfileBtn');
+  const org_name = document.getElementById('profOrgName')?.value.trim() || '';
+  const location = document.getElementById('profLocation')?.value.trim() || '';
+  const latRaw = document.getElementById('profLat')?.value;
+  const lngRaw = document.getElementById('profLng')?.value;
+  const latitude = latRaw === '' ? null : Number(latRaw);
+  const longitude = lngRaw === '' ? null : Number(lngRaw);
+
+  if (btn) {
+    btn.disabled = true;
+    btn.textContent = 'Menyimpan...';
+  }
+  try {
+    const res = await fetch('/api/me', {
+      method: 'PUT',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${token}`
+      },
+      body: JSON.stringify({ org_name, location, latitude, longitude })
+    });
+    if (res.status === 401) { logout(); return; }
+    const data = await res.json();
+    if (!res.ok) throw new Error(data.error || 'Gagal memperbarui profil.');
+
+    token = data.token;
+    user = data.user;
+    localStorage.setItem('ct_token', token);
+    localStorage.setItem('ct_user', JSON.stringify(user));
+    refreshAuthBadges();
+    closeProfileModal();
+    showToast(data.message || 'Profil organisasi berhasil diperbarui.');
+    await loadNetworkInfoAndOrganizations();
+    await loadBatches();
+  } catch (err) {
+    showToast(err.message || 'Gagal menyimpan profil.', true);
+  } finally {
+    if (btn) {
+      btn.disabled = false;
+      btn.textContent = 'Simpan Profil & Koordinat';
+    }
+  }
+});
+
+document.getElementById('passwordForm')?.addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const btn = document.getElementById('savePassBtn');
+  const currentPassword = document.getElementById('profCurPass')?.value || '';
+  const newPassword = document.getElementById('profNewPass')?.value || '';
+
+  if (btn) {
+    btn.disabled = true;
+    btn.textContent = 'Mengubah...';
+  }
+  try {
+    const res = await fetch('/api/me/password', {
+      method: 'PUT',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${token}`
+      },
+      body: JSON.stringify({ currentPassword, newPassword })
+    });
+    if (res.status === 401) { logout(); return; }
+    const data = await res.json();
+    if (!res.ok) throw new Error(data.error || 'Gagal mengganti password.');
+    document.getElementById('passwordForm')?.reset();
+    showToast(data.message || 'Password berhasil diubah.');
+  } catch (err) {
+    showToast(err.message || 'Gagal mengubah password.', true);
+  } finally {
+    if (btn) {
+      btn.disabled = false;
+      btn.textContent = 'Ubah Password';
+    }
+  }
+});
+
+async function loadAdminUsers() {
+  const tbody = document.getElementById('adminUsersTableBody');
+  if (!tbody || user?.role !== 'admin') return;
+
+  try {
+    const res = await fetch('/api/admin/users', {
+      headers: { Authorization: `Bearer ${token}` }
+    });
+    if (res.status === 401) { logout(); return; }
+    const users = await res.json();
+    if (!res.ok) throw new Error(users.error || 'Gagal memuat daftar node.');
+
+    if (!Array.isArray(users) || users.length === 0) {
+      tbody.innerHTML = '<tr><td colspan="6" class="px-4 py-6 text-center text-xs text-[var(--muted-foreground)]">Tidak ada node terdaftar.</td></tr>';
+      return;
+    }
+
+    tbody.innerHTML = users.map((u) => {
+      const verified = Number(u.is_verified) === 1 || u.is_verified === true;
+      const isSelf = Number(u.id) === Number(user.id);
+      return `
+        <tr class="border-b last:border-b-0 hover:bg-[var(--muted)]/30">
+          <td class="px-4 py-3 text-xs font-semibold">
+            ${escapeHtml(u.org_name)}
+          </td>
+          <td class="px-4 py-3 text-xs">
+            <p class="font-medium">@${escapeHtml(u.username)}</p>
+            <p class="text-[11px] text-[var(--muted-foreground)]">${escapeHtml(u.email)}</p>
+          </td>
+          <td class="px-4 py-3 text-xs">
+            <span class="rounded-md bg-primary/10 px-2 py-0.5 text-[11px] font-semibold uppercase text-primary">${escapeHtml(u.role)}</span>
+          </td>
+          <td class="px-4 py-3 text-xs">
+            <p>${escapeHtml(u.location || '-')}</p>
+            <p class="font-mono text-[10px] text-[var(--muted-foreground)]">${escapeHtml((u.wallet_address || '').slice(0, 14))}...</p>
+          </td>
+          <td class="px-4 py-3 text-xs">
+            <span class="rounded-full border px-2.5 py-0.5 text-[11px] font-semibold ${
+              verified
+                ? 'border-emerald-500/30 bg-emerald-500/10 text-emerald-600 dark:text-emerald-400'
+                : 'border-red-500/30 bg-red-500/10 text-red-600 dark:text-red-400'
+            }">${verified ? 'Verified' : 'Suspended'}</span>
+          </td>
+          <td class="px-4 py-3 text-right">
+            ${isSelf
+              ? '<span class="text-[11px] text-[var(--muted-foreground)]">Akun Anda</span>'
+              : `<button type="button" onclick="toggleUserVerify(${u.id}, ${verified ? 'false' : 'true'})"
+                  class="rounded-lg border px-2.5 py-1 text-[11px] font-medium transition-colors ${
+                    verified
+                      ? 'border-red-500/30 bg-red-500/10 text-red-600 dark:text-red-400 hover:bg-red-500/20'
+                      : 'border-emerald-500/30 bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 hover:bg-emerald-500/20'
+                  }">
+                  ${verified ? 'Suspend Node' : 'Aktifkan Node'}
+                </button>`}
+          </td>
+        </tr>
+      `;
+    }).join('');
+  } catch (err) {
+    tbody.innerHTML = `<tr><td colspan="6" class="px-4 py-6 text-center text-xs text-red-500">${escapeHtml(err.message)}</td></tr>`;
+  }
+}
+
+async function toggleUserVerify(userId, nextVerify) {
+  try {
+    const res = await fetch(`/api/admin/users/${userId}/verify`, {
+      method: 'PATCH',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${token}`
+      },
+      body: JSON.stringify({ is_verified: nextVerify })
+    });
+    if (res.status === 401) { logout(); return; }
+    const data = await res.json();
+    if (!res.ok) throw new Error(data.error || 'Gagal memperbarui status node.');
+    showToast(data.message || 'Status node diperbarui.');
+    await loadAdminUsers();
+  } catch (err) {
+    showToast(err.message || 'Gagal memperbarui node.', true);
+  }
+}
+
+function renderDashboardRouteMap(batches) {
+  const container = document.getElementById('dashboardRouteMap');
+  if (!container || typeof L === 'undefined') return;
+
+  if (dashboardMapInstance) {
+    dashboardMapInstance.remove();
+    dashboardMapInstance = null;
+  }
+
+  const map = L.map(container, { scrollWheelZoom: false }).setView([-6.8, 107.6], 7);
+  L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+    maxZoom: 18,
+    attribution: '&copy; OpenStreetMap'
+  }).addTo(map);
+
+  const bounds = [];
+  const palette = ['#6366f1', '#10b981', '#0ea5e9', '#f59e0b', '#ec4899'];
+
+  (batches || []).slice(0, 10).forEach((batch, bIdx) => {
+    const coords = (batch.routeCoordinates || []).filter(
+      (c) => Number.isFinite(Number(c.lat)) && Number.isFinite(Number(c.lng))
+    );
+    if (coords.length === 0) return;
+
+    const latlngs = coords.map((c) => [Number(c.lat), Number(c.lng)]);
+    const color = batch.status === 'Rejected' || batch.status === 'Recalled'
+      ? '#ef4444'
+      : palette[bIdx % palette.length];
+
+    if (latlngs.length > 1) {
+      L.polyline(latlngs, { color, weight: 3, opacity: 0.8 }).addTo(map);
+    }
+
+    coords.forEach((c) => {
+      const pt = [Number(c.lat), Number(c.lng)];
+      bounds.push(pt);
+      L.circleMarker(pt, {
+        radius: 6,
+        color,
+        fillColor: color,
+        fillOpacity: 0.85,
+        weight: 2
+      })
+        .bindPopup(
+          `<div style="font-size:12px;"><b>${escapeHtml(batch.tracking_number)}</b> (${escapeHtml(batch.status)})<br>` +
+          `${escapeHtml(c.stage)}: ${escapeHtml(c.name)}<br><small>${escapeHtml(c.location || '')}</small></div>`
+        )
+        .addTo(map);
+    });
+  });
+
+  if (bounds.length > 0) {
+    map.fitBounds(bounds, { padding: [26, 26], maxZoom: 11 });
+  }
+  dashboardMapInstance = map;
+  setTimeout(() => map.invalidateSize(), 200);
+}
+
+function renderFtfRouteMap(batch) {
+  const container = document.getElementById('ftfRouteMap');
+  if (!container || typeof L === 'undefined') return;
+
+  if (ftfMapInstance) {
+    ftfMapInstance.remove();
+    ftfMapInstance = null;
+  }
+
+  const coords = (batch?.routeCoordinates || []).filter(
+    (c) => Number.isFinite(Number(c.lat)) && Number.isFinite(Number(c.lng))
+  );
+  const center = coords.length > 0 ? [Number(coords[0].lat), Number(coords[0].lng)] : [-6.9, 107.6];
+  const map = L.map(container, { scrollWheelZoom: false }).setView(center, 8);
+  L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+    maxZoom: 18,
+    attribution: '&copy; OpenStreetMap'
+  }).addTo(map);
+
+  if (coords.length > 0) {
+    const latlngs = coords.map((c) => [Number(c.lat), Number(c.lng)]);
+    const lineColor = batch.status === 'Rejected' || batch.status === 'Recalled' ? '#ef4444' : '#6366f1';
+    if (latlngs.length > 1) {
+      L.polyline(latlngs, { color: lineColor, weight: 4, opacity: 0.85 }).addTo(map);
+    }
+    coords.forEach((c, idx) => {
+      L.circleMarker([Number(c.lat), Number(c.lng)], {
+        radius: 7,
+        color: lineColor,
+        fillColor: '#ffffff',
+        fillOpacity: 1,
+        weight: 3
+      })
+        .bindPopup(
+          `<div style="font-size:12px;"><b>${idx + 1}. ${escapeHtml(c.stage)}</b><br>${escapeHtml(c.name)}<br><small>${escapeHtml(c.location || '')}</small></div>`
+        )
+        .addTo(map);
+    });
+    map.fitBounds(latlngs, { padding: [30, 30], maxZoom: 11 });
+  }
+
+  ftfMapInstance = map;
+  setTimeout(() => map.invalidateSize(), 200);
+}
+
+function openDocPreviewModal(batchId, docId) {
+  const batch = allBatches.find((b) => Number(b.id) === Number(batchId));
+  const doc = (batch?.documents || []).find((d) => Number(d.id) === Number(docId));
+  if (!doc || !doc.file_data) {
+    showToast('Pratinjau file tidak tersedia untuk dokumen ini.', true);
+    return;
+  }
+
+  const modal = document.getElementById('docPreviewModal');
+  const titleEl = document.getElementById('docPreviewTitle');
+  const bodyEl = document.getElementById('docPreviewBody');
+  if (!modal || !bodyEl) return;
+
+  if (titleEl) titleEl.textContent = `${doc.doc_type} — ${doc.doc_name}`;
+  bodyEl.innerHTML = '';
+
+  const isImg = /^data:image\/(png|jpeg|jpg|webp|gif);base64,/i.test(doc.file_data);
+  const isPdf = /^data:application\/pdf;base64,/i.test(doc.file_data);
+
+  if (isImg) {
+    const img = document.createElement('img');
+    img.src = doc.file_data;
+    img.alt = doc.doc_name;
+    img.className = 'max-h-[68vh] mx-auto rounded-xl border object-contain';
+    bodyEl.appendChild(img);
+  } else if (isPdf) {
+    const frame = document.createElement('iframe');
+    frame.src = doc.file_data;
+    frame.className = 'w-full h-[68vh] rounded-xl border bg-white';
+    bodyEl.appendChild(frame);
+  } else {
+    const p = document.createElement('p');
+    p.className = 'text-xs text-[var(--muted-foreground)]';
+    p.textContent = 'Format pratinjau tidak didukung.';
+    bodyEl.appendChild(p);
+  }
+
+  const meta = document.createElement('div');
+  meta.className = 'mt-3 text-xs text-[var(--muted-foreground)] font-mono break-all';
+  meta.textContent = `SHA-256: ${doc.file_hash} | Diunggah oleh ${doc.uploaded_by}`;
+  bodyEl.appendChild(meta);
+
+  modal.classList.remove('hidden');
+  modal.classList.add('flex');
+}
+
+function closeDocPreviewModal() {
+  const modal = document.getElementById('docPreviewModal');
+  if (modal) {
+    modal.classList.add('hidden');
+    modal.classList.remove('flex');
+  }
+}
+
+function printBatchReport(trackingNumber) {
+  const batch = allBatches.find((b) => b.tracking_number === trackingNumber);
+  if (!batch) return;
+
+  const win = window.open('', '_blank', 'width=960,height=740');
+  if (!win) {
+    showToast('Popup diblokir browser. Mengalihkan ke halaman sertifikat publik...', true);
+    window.open(`/track.html?batch=${encodeURIComponent(trackingNumber)}`, '_blank', 'noopener');
+    return;
+  }
+
+  const qrUrl = `${window.location.origin}/api/public/batch/${encodeURIComponent(batch.tracking_number)}/qr`;
+  const itemsRows = (batch.items || []).map((i) => `
+    <tr>
+      <td>${escapeHtml(i.fruit_name)}</td>
+      <td>${escapeHtml(i.quantity_kg)} kg</td>
+      <td>${escapeHtml(i.verified_kg)} kg</td>
+    </tr>
+  `).join('');
+
+  const histRows = (batch.histories || []).map((h) => `
+    <tr>
+      <td>${escapeHtml(h.status)}</td>
+      <td>${escapeHtml(h.location)}</td>
+      <td>${escapeHtml(h.notes)}</td>
+      <td>${escapeHtml(formatTimestamp(h.timestamp))}</td>
+    </tr>
+  `).join('');
+
+  const html = `<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <title>Waybill & Sertifikat ${escapeHtml(batch.tracking_number)}</title>
+  <style>
+    body { font-family: Arial, sans-serif; color: #0f172a; margin: 28px; line-height: 1.5; }
+    .hdr { display: flex; justify-content: space-between; align-items: center; border-bottom: 2px solid #4f46e5; padding-bottom: 14px; margin-bottom: 18px; }
+    h1 { margin: 0; font-size: 20px; }
+    .sub { font-size: 12px; color: #475569; margin-top: 4px; }
+    .grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; margin-bottom: 18px; font-size: 13px; }
+    .box { border: 1px solid #cbd5e1; border-radius: 6px; padding: 10px; }
+    table { width: 100%; border-collapse: collapse; margin-bottom: 18px; font-size: 12px; }
+    th, td { border: 1px solid #cbd5e1; padding: 7px 10px; text-align: left; }
+    th { background: #f1f5f9; }
+    .mono { font-family: monospace; font-size: 11px; word-break: break-all; }
+    @media print { .noprint { display: none; } }
+  </style>
+</head>
+<body>
+  <div class="hdr">
+    <div>
+      <h1>CHAINTRACK AGRO — SERTIFIKAT &amp; WAYBILL BATCH</h1>
+      <div class="sub">Dokumen Audit Rantai Pasok Terverifikasi SHA-256</div>
+      <div class="sub">No. Batch: <b>${escapeHtml(batch.tracking_number)}</b> &bull; Status: <b>${escapeHtml(batch.status)}</b></div>
+    </div>
+    <img src="${qrUrl}" alt="QR" width="96" height="96" onload="setTimeout(() => window.print(), 250)">
+  </div>
+  <div class="grid">
+    <div class="box"><b>Perkebunan Asal:</b> ${escapeHtml(batch.plantation_name)}<br><b>Tanggal Panen:</b> ${escapeHtml(batch.harvest_date)}</div>
+    <div class="box"><b>Gudang Tujuan:</b> ${escapeHtml(batch.warehouse_name)}<br><b>Supermarket Tujuan:</b> ${escapeHtml(batch.supermarket_name)}</div>
+    <div class="box"><b>Berat Awal / Verifikasi:</b> ${escapeHtml(batch.total_weight_kg)} kg / ${escapeHtml(batch.total_verified_kg)} kg<br><b>Susut:</b> ${escapeHtml(batch.shrinkage_kg)} kg</div>
+    <div class="box"><b>Segel SHA-256:</b><div class="mono">${escapeHtml(batch.integrity?.computedSeal || batch.sealed_hash || '-')}</div></div>
+  </div>
+  <h3>Komposisi Komoditas</h3>
+  <table><thead><tr><th>Nama Buah</th><th>Berat Awal</th><th>Terverifikasi</th></tr></thead><tbody>${itemsRows}</tbody></table>
+  <h3>Riwayat Perjalanan &amp; Audit</h3>
+  <table><thead><tr><th>Tahap</th><th>Lokasi</th><th>Catatan</th><th>Waktu</th></tr></thead><tbody>${histRows}</tbody></table>
+  <button class="noprint" onclick="window.print()">Cetak Dokumen</button>
+</body>
+</html>`;
+
+  win.document.open();
+  win.document.write(html);
+  win.document.close();
+}
+
 if (token && user) {
   loadNetworkInfoAndOrganizations();
   loadBatches();
+  loadNotifications();
 }

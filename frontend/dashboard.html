@@ -8,8 +8,10 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Geist+Mono:wght@400;500;600&family=Geist:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
   <script src="https://cdn.tailwindcss.com"></script>
   <script src="https://cdn.jsdelivr.net/npm/chart.js@4/dist/chart.umd.min.js"></script>
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
   <script>
     tailwind.config = {
       darkMode: 'class',
@@ -98,6 +100,12 @@
                 <span class="sidebar-label flex-1 truncate">Farm-to-Fork QR</span>
               </button>
 
+              <button type="button" id="navAdmin" onclick="setDashboardView('admin')"
+                class="hidden flex w-full items-center gap-3 rounded-md px-3 py-[7px] text-left text-[13px] font-medium transition-colors hover:bg-[var(--sidebar-accent)] hover:text-[var(--foreground)]">
+                <svg class="h-4 w-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
+                <span class="sidebar-label flex-1 truncate">Kelola Organisasi</span>
+              </button>
+
               <button type="button" onclick="logout()"
                 class="flex w-full items-center gap-3 rounded-md px-3 py-[7px] text-left text-[13px] font-medium text-red-500 transition-colors hover:bg-red-500/10">
                 <svg class="h-4 w-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" x2="9" y1="12" y2="12"/></svg>
@@ -166,6 +174,25 @@
               <span class="hidden sm:inline">Muat Ulang</span>
             </button>
 
+            <!-- Notification Bell -->
+            <div class="relative">
+              <button type="button" id="notifBtn" onclick="toggleNotifications()" aria-label="Notifikasi"
+                class="relative flex h-9 w-9 items-center justify-center rounded-lg border bg-[var(--background)] text-[var(--muted-foreground)] shadow-sm transition-colors hover:border-primary/40 hover:text-primary">
+                <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/></svg>
+                <span id="notifDot" class="hidden absolute right-2 top-2 h-2 w-2 rounded-full bg-red-500"></span>
+              </button>
+
+              <div id="notifDropdown" class="dropx-dropdown hidden absolute right-0 mt-2 w-80 p-3 z-50 space-y-2.5">
+                <div class="flex items-center justify-between border-b pb-2">
+                  <span class="text-xs font-bold">Notifikasi Supply Chain</span>
+                  <button type="button" onclick="markNotificationsRead()" class="text-[11px] font-medium text-primary hover:underline">
+                    Tandai Dibaca
+                  </button>
+                </div>
+                <div id="notifList" class="max-h-64 overflow-y-auto space-y-2 text-xs"></div>
+              </div>
+            </div>
+
             <!-- User Menu Pill -->
             <div class="relative ml-1">
               <button type="button" onclick="toggleUserMenu()" id="userMenuBtn"
@@ -189,6 +216,11 @@
                   <p id="dropdownWallet" class="truncate font-mono text-[11px] text-[var(--muted-foreground)]"></p>
                 </div>
                 <div class="py-1">
+                  <button type="button" onclick="openProfileModal(); toggleUserMenu();"
+                    class="flex w-full items-center gap-2 rounded-md px-2.5 py-2 text-left text-sm transition-colors hover:bg-[var(--muted)]">
+                    <svg class="h-4 w-4 text-[var(--muted-foreground)]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
+                    Profil &amp; Ganti Password
+                  </button>
                   <button type="button" onclick="setDashboardView('verify'); toggleUserMenu();"
                     class="flex w-full items-center gap-2 rounded-md px-2.5 py-2 text-left text-sm transition-colors hover:bg-[var(--muted)]">
                     <svg class="h-4 w-4 text-[var(--muted-foreground)]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10"/></svg>
@@ -311,6 +343,18 @@
               </div>
             </div>
           </div>
+
+          <!-- Peta Rute Supply Chain (Leaflet) -->
+          <div class="dropx-card p-5 space-y-3">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <h3 class="text-sm font-semibold">Peta Rute Distribusi Nasional</h3>
+                <p class="text-xs text-[var(--muted-foreground)]">Visualisasi koordinat Perkebunan &rarr; Gudang &rarr; Supermarket dari batch aktif.</p>
+              </div>
+              <span class="rounded-full bg-primary/10 px-2.5 py-0.5 text-[11px] font-semibold text-primary">OpenStreetMap Live</span>
+            </div>
+            <div id="dashboardRouteMap" class="h-64 w-full rounded-xl border z-0"></div>
+          </div>
         </section>
 
         <!-- Notifikasi Status -->
@@ -387,18 +431,39 @@
               <h3 class="text-base font-semibold">Daftar Batch Aktif</h3>
               <span id="visibleBatchCount" class="rounded-full bg-primary/10 px-2.5 py-0.5 text-xs font-semibold text-primary">0</span>
             </div>
-            <div class="inline-flex rounded-lg border bg-[var(--muted)] p-0.5 text-xs font-medium">
-              <button type="button" id="filterAll" onclick="setStatusFilter('all')"
-                class="rounded-md bg-[var(--card)] px-3 py-1 shadow-sm text-[var(--foreground)] transition-all">
-                Semua
-              </button>
-              <button type="button" id="filterActive" onclick="setStatusFilter('active')"
-                class="rounded-md px-3 py-1 text-[var(--muted-foreground)] transition-all hover:text-[var(--foreground)]">
-                Dalam Proses
-              </button>
-              <button type="button" id="filterCompleted" onclick="setStatusFilter('completed')"
-                class="rounded-md px-3 py-1 text-[var(--muted-foreground)] transition-all hover:text-[var(--foreground)]">
-                Selesai
+            <div class="flex flex-wrap items-center gap-2">
+              <!-- Multi-Org Scope Filter -->
+              <div class="inline-flex rounded-lg border bg-[var(--muted)] p-0.5 text-xs font-medium">
+                <button type="button" id="scopeAll" onclick="setBatchScope('all')"
+                  class="rounded-md bg-[var(--card)] px-2.5 py-1 shadow-sm text-[var(--foreground)] transition-all">
+                  Semua Jaringan
+                </button>
+                <button type="button" id="scopeMine" onclick="setBatchScope('mine')"
+                  class="rounded-md px-2.5 py-1 text-[var(--muted-foreground)] transition-all hover:text-[var(--foreground)]">
+                  Batch Saya
+                </button>
+              </div>
+
+              <!-- Status Filter -->
+              <div class="inline-flex rounded-lg border bg-[var(--muted)] p-0.5 text-xs font-medium">
+                <button type="button" id="filterAll" onclick="setStatusFilter('all')"
+                  class="rounded-md bg-[var(--card)] px-2.5 py-1 shadow-sm text-[var(--foreground)] transition-all">
+                  Semua
+                </button>
+                <button type="button" id="filterActive" onclick="setStatusFilter('active')"
+                  class="rounded-md px-2.5 py-1 text-[var(--muted-foreground)] transition-all hover:text-[var(--foreground)]">
+                  Dalam Proses
+                </button>
+                <button type="button" id="filterCompleted" onclick="setStatusFilter('completed')"
+                  class="rounded-md px-2.5 py-1 text-[var(--muted-foreground)] transition-all hover:text-[var(--foreground)]">
+                  Selesai
+                </button>
+              </div>
+
+              <!-- Export CSV -->
+              <button type="button" onclick="exportBatchesCsv()"
+                class="flex h-8 items-center gap-1.5 rounded-lg border bg-[var(--card)] px-3 text-xs font-medium transition-colors hover:border-primary/40 hover:text-primary">
+                Export CSV
               </button>
             </div>
           </div>
@@ -490,6 +555,36 @@
 
           <div id="ftfContent" class="space-y-5"></div>
         </section>
+
+        <!-- Section Admin Kelola Organisasi -->
+        <section id="adminSection" class="hidden space-y-5 animate-fade-in-up">
+          <div class="dropx-card p-5 space-y-4">
+            <div class="flex flex-wrap items-center justify-between gap-3 border-b pb-3">
+              <div>
+                <h3 class="text-base font-bold">Tata Kelola Organisasi Jaringan (Admin)</h3>
+                <p class="text-xs text-[var(--muted-foreground)]">Verifikasi, aktifkan, atau tangguhkan akun organisasi pada node blockchain.</p>
+              </div>
+              <button type="button" onclick="loadAdminUsers()" class="rounded-lg border bg-[var(--muted)] px-3 py-1.5 text-xs font-medium hover:border-primary/40 hover:text-primary">
+                Segarkan Daftar
+              </button>
+            </div>
+            <div class="overflow-x-auto">
+              <table class="w-full text-xs text-left">
+                <thead>
+                  <tr class="border-b text-[11px] uppercase tracking-wider text-[var(--muted-foreground)]">
+                    <th class="py-2.5 px-3">Organisasi</th>
+                    <th class="py-2.5 px-3">Username / Email</th>
+                    <th class="py-2.5 px-3">Peran</th>
+                    <th class="py-2.5 px-3">Lokasi &amp; Wallet</th>
+                    <th class="py-2.5 px-3">Status</th>
+                    <th class="py-2.5 px-3 text-right">Aksi</th>
+                  </tr>
+                </thead>
+                <tbody id="adminUsersTableBody" class="divide-y"></tbody>
+              </table>
+            </div>
+          </div>
+        </section>
         </div>
 
         <!-- DropX Footer (Selalu Rapi di Dasar Layar) -->
@@ -531,6 +626,65 @@
           Buka Halaman Publik
         </a>
       </div>
+    </div>
+  </div>
+
+  <!-- Profile & Change Password Modal -->
+  <div id="profileModal" class="hidden fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4 backdrop-blur-xs">
+    <div class="dropx-dropdown w-full max-w-lg p-6 space-y-5 max-h-[90vh] overflow-y-auto">
+      <div class="flex items-center justify-between border-b pb-3">
+        <div>
+          <h3 class="text-base font-bold">Profil Organisasi &amp; Keamanan</h3>
+          <p class="text-xs text-[var(--muted-foreground)]">Perbarui identitas organisasi, koordinat peta, dan password Anda.</p>
+        </div>
+        <button type="button" onclick="closeProfileModal()" class="rounded-md p-1 text-[var(--muted-foreground)] hover:text-[var(--foreground)]">&times;</button>
+      </div>
+
+      <form id="profileForm" class="space-y-3">
+        <div class="space-y-1">
+          <label for="profOrgName" class="text-xs font-medium text-[var(--muted-foreground)]">Nama Organisasi</label>
+          <input type="text" id="profOrgName" required class="dropx-input h-9 px-3 text-sm">
+        </div>
+        <div class="space-y-1">
+          <label for="profLocation" class="text-xs font-medium text-[var(--muted-foreground)]">Lokasi Kota / Wilayah</label>
+          <input type="text" id="profLocation" placeholder="Contoh: Malang, Jawa Timur" class="dropx-input h-9 px-3 text-sm">
+        </div>
+        <div class="grid grid-cols-2 gap-3">
+          <div class="space-y-1">
+            <label for="profLat" class="text-xs font-medium text-[var(--muted-foreground)]">Latitude (Peta)</label>
+            <input type="number" step="any" id="profLat" placeholder="-7.9666" class="dropx-input h-9 px-3 text-xs">
+          </div>
+          <div class="space-y-1">
+            <label for="profLng" class="text-xs font-medium text-[var(--muted-foreground)]">Longitude (Peta)</label>
+            <input type="number" step="any" id="profLng" placeholder="112.6326" class="dropx-input h-9 px-3 text-xs">
+          </div>
+        </div>
+        <button type="submit" id="saveProfileBtn" class="h-9 w-full rounded-lg bg-primary text-xs font-semibold text-white hover:bg-primary-600">
+          Simpan Perubahan Profil
+        </button>
+      </form>
+
+      <div class="border-t pt-4">
+        <h4 class="text-xs font-bold uppercase tracking-wider text-[var(--muted-foreground)] mb-3">Ganti Password</h4>
+        <form id="passwordForm" class="space-y-3">
+          <input type="password" id="profCurPass" required placeholder="Password saat ini" class="dropx-input h-9 px-3 text-xs">
+          <input type="password" id="profNewPass" required minlength="6" placeholder="Password baru (min. 6 karakter)" class="dropx-input h-9 px-3 text-xs">
+          <button type="submit" id="savePassBtn" class="h-9 w-full rounded-lg border bg-[var(--muted)] text-xs font-semibold hover:border-primary/40 hover:text-primary">
+            Perbarui Password
+          </button>
+        </form>
+      </div>
+    </div>
+  </div>
+
+  <!-- Document Preview Modal -->
+  <div id="docPreviewModal" class="hidden fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4 backdrop-blur-xs">
+    <div class="dropx-dropdown w-full max-w-2xl p-5 space-y-3">
+      <div class="flex items-center justify-between border-b pb-3">
+        <h3 id="docPreviewTitle" class="text-sm font-bold truncate">Pratinjau Dokumen</h3>
+        <button type="button" onclick="document.getElementById('docPreviewModal').classList.add('hidden')" class="rounded-md p-1 text-[var(--muted-foreground)] hover:text-[var(--foreground)]">&times;</button>
+      </div>
+      <div id="docPreviewBody" class="max-h-[70vh] overflow-auto flex justify-center"></div>
     </div>
   </div>
 

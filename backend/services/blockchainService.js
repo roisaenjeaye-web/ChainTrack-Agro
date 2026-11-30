@@ -15,7 +15,9 @@ const STATUS_ENUM_MAP = {
   ShippedToWarehouse: 2,
   ReceivedAtWarehouse: 3,
   ShippedToSupermarket: 4,
-  Completed: 5
+  Completed: 5,
+  Rejected: 6,
+  Recalled: 7
 };
 
 const EXPLORER_MAP = {

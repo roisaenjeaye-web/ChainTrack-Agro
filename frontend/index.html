@@ -9,6 +9,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Geist+Mono:wght@400;500;600&family=Geist:wght@400;500;600;700&display=swap" rel="stylesheet">
   <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
   <script>
     tailwind.config = {
       darkMode: 'class',
@@ -142,6 +143,10 @@
                   class="rounded-lg border bg-[var(--muted)] px-3 py-1.5 text-xs font-medium transition-colors hover:border-primary/40 hover:bg-primary/10 hover:text-primary">
                   Supermarket C
                 </button>
+                <button type="button" onclick="fillLogin('admin')"
+                  class="rounded-lg border bg-[var(--muted)] px-3 py-1.5 text-xs font-medium transition-colors hover:border-primary/40 hover:bg-primary/10 hover:text-primary">
+                  Admin
+                </button>
               </div>
             </div>
           </div>
@@ -251,10 +256,16 @@
                 class="dropx-input h-10 px-3 py-2 font-mono text-xs">
             </div>
 
-            <button id="verifyBtn" type="button" onclick="verifyTx()"
-              class="flex h-10 w-full items-center justify-center gap-2 rounded-lg bg-emerald-600 px-4 text-sm font-medium text-white shadow-sm transition-colors hover:bg-emerald-700 disabled:opacity-60">
-              Verifikasi ke Ledger
-            </button>
+            <div class="grid grid-cols-[1fr_auto] gap-2">
+              <button id="verifyBtn" type="button" onclick="verifyTx()"
+                class="flex h-10 w-full items-center justify-center gap-2 rounded-lg bg-emerald-600 px-4 text-sm font-medium text-white shadow-sm transition-colors hover:bg-emerald-700 disabled:opacity-60">
+                Verifikasi ke Ledger
+              </button>
+              <button type="button" onclick="openIndexQrScanner()"
+                class="flex h-10 items-center justify-center gap-1.5 rounded-lg border bg-[var(--muted)] px-3.5 text-xs font-semibold transition-colors hover:border-primary/40 hover:text-primary">
+                Scan QR
+              </button>
+            </div>
 
             <div id="verifyResult" class="hidden rounded-xl border bg-[var(--muted)] p-4 text-xs leading-relaxed"></div>
           </div>
@@ -273,6 +284,21 @@
   <footer class="py-4 text-center text-xs text-[var(--muted-foreground)]">
     &copy; 2026 ChainTrack Agro &bull; Blockchain Agricultural Supply Chain
   </footer>
+
+  <!-- QR Scanner Modal -->
+  <div id="indexQrModal" class="hidden fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4 backdrop-blur-xs">
+    <div class="dropx-dropdown w-full max-w-md p-5 space-y-3">
+      <div class="flex items-center justify-between border-b pb-3">
+        <div>
+          <h3 class="text-sm font-bold">Scan QR Label Batch</h3>
+          <p class="text-xs text-[var(--muted-foreground)]">Scan QR Code kemasan untuk melacak asal produk.</p>
+        </div>
+        <button type="button" onclick="closeIndexQrScanner()" class="rounded-md p-1 text-[var(--muted-foreground)] hover:text-[var(--foreground)]">&times;</button>
+      </div>
+      <div id="indexQrReader" class="overflow-hidden rounded-xl border bg-black min-h-[250px]"></div>
+      <p id="indexQrStatus" class="text-xs text-center text-[var(--muted-foreground)]">Menyiapkan kamera...</p>
+    </div>
+  </div>
 
   <script>
     function toggleTheme() {
@@ -504,6 +530,55 @@
       } finally {
         btn.disabled = false;
         btn.textContent = 'Verifikasi ke Ledger';
+      }
+    }
+
+    let indexQrInstance = null;
+    async function openIndexQrScanner() {
+      const modal = document.getElementById('indexQrModal');
+      const statusEl = document.getElementById('indexQrStatus');
+      modal.classList.remove('hidden');
+      statusEl.textContent = 'Meminta izin kamera...';
+
+      if (typeof Html5Qrcode === 'undefined') {
+        statusEl.textContent = 'Scanner belum tersedia.';
+        return;
+      }
+      try {
+        indexQrInstance = new Html5Qrcode('indexQrReader');
+        await indexQrInstance.start(
+          { facingMode: 'environment' },
+          { fps: 10, qrbox: { width: 220, height: 220 } },
+          (decodedText) => {
+            const txt = decodedText.trim();
+            closeIndexQrScanner();
+            if (txt.startsWith('0x') && txt.length >= 40) {
+              document.getElementById('verifyHashInput').value = txt;
+              verifyTx();
+            } else {
+              let batchCode = txt;
+              try {
+                const u = new URL(txt);
+                if (u.searchParams.get('batch')) batchCode = u.searchParams.get('batch');
+              } catch {}
+              window.location.href = `/track.html?batch=${encodeURIComponent(batchCode)}`;
+            }
+          }
+        );
+        statusEl.textContent = 'Arahkan kamera ke QR Code label.';
+      } catch (err) {
+        statusEl.textContent = 'Gagal mengakses kamera: ' + (err?.message || '');
+      }
+    }
+
+    async function closeIndexQrScanner() {
+      document.getElementById('indexQrModal').classList.add('hidden');
+      if (indexQrInstance) {
+        try {
+          await indexQrInstance.stop();
+          await indexQrInstance.clear();
+        } catch {}
+        indexQrInstance = null;
       }
     }
   </script>

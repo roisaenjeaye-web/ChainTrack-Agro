@@ -8,7 +8,9 @@ contract AgroTrack {
         ShippedToWarehouse,
         ReceivedAtWarehouse,
         ShippedToSupermarket,
-        Completed
+        Completed,
+        Rejected,
+        Recalled
     }
 
     struct BatchItem {

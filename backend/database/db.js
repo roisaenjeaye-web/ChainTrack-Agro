@@ -65,7 +65,11 @@ async function initDatabase() {
         password VARCHAR(255),
         role VARCHAR(30),
         org_name VARCHAR(100),
-        wallet_address VARCHAR(100)
+        wallet_address VARCHAR(100),
+        location VARCHAR(150),
+        latitude DECIMAL(9,6),
+        longitude DECIMAL(9,6),
+        is_verified TINYINT(1) DEFAULT 1
       )`);
 
       await conn.query(`CREATE TABLE IF NOT EXISTS plantations (id INT PRIMARY KEY, name VARCHAR(100), location VARCHAR(150))`);
@@ -141,10 +145,24 @@ async function initDatabase() {
         doc_type VARCHAR(50),
         doc_name VARCHAR(150),
         file_hash VARCHAR(100),
+        file_data MEDIUMTEXT,
         notes TEXT,
         uploaded_by VARCHAR(100),
         created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
         FOREIGN KEY (batch_id) REFERENCES product_batches(id) ON DELETE CASCADE
+      )`);
+
+      await conn.query(`CREATE TABLE IF NOT EXISTS notifications (
+        id INT AUTO_INCREMENT PRIMARY KEY,
+        user_role VARCHAR(30),
+        org_name VARCHAR(100),
+        batch_id INT,
+        tracking_number VARCHAR(50),
+        type VARCHAR(30),
+        title VARCHAR(150),
+        message TEXT,
+        is_read TINYINT(1) DEFAULT 0,
+        created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
       )`);
 
       // Migrasi idempoten untuk database yang sudah berjalan sebelumnya
@@ -153,23 +171,30 @@ async function initDatabase() {
       if (emailIdx.length === 0) {
         await conn.query("ALTER TABLE users ADD UNIQUE INDEX idx_users_email (email)");
       }
+      await ensureColumn(conn, 'users', 'location', 'VARCHAR(150)');
+      await ensureColumn(conn, 'users', 'latitude', 'DECIMAL(9,6)');
+      await ensureColumn(conn, 'users', 'longitude', 'DECIMAL(9,6)');
+      await ensureColumn(conn, 'users', 'is_verified', 'TINYINT(1) DEFAULT 1');
+
       await ensureColumn(conn, 'product_batches', 'sealed_hash', 'VARCHAR(255)');
       await ensureColumn(conn, 'product_batches', 'origin_org_name', 'VARCHAR(100)');
       await ensureColumn(conn, 'product_batches', 'target_warehouse_name', 'VARCHAR(100)');
       await ensureColumn(conn, 'product_batches', 'target_supermarket_name', 'VARCHAR(100)');
       await ensureColumn(conn, 'blockchain_transactions', 'explorer_url', 'VARCHAR(255)');
       await ensureColumn(conn, 'blockchain_transactions', 'mode', 'VARCHAR(50)');
+      await ensureColumn(conn, 'batch_documents', 'file_data', 'MEDIUMTEXT');
 
       // Cek & Isi Data Demonstrasi Awal jika masih kosong
       const [rows] = await conn.query("SELECT COUNT(*) AS count FROM users");
       if (rows[0].count === 0) {
         const hash = bcrypt.hashSync('123456', 10);
         await conn.query(
-          "INSERT INTO users (username, password, role, org_name, wallet_address) VALUES ?",
+          "INSERT INTO users (username, email, password, role, org_name, wallet_address, location, latitude, longitude, is_verified) VALUES ?",
           [[
-            ['perkebunan', hash, 'plantation', 'Perkebunan A', '0xFE3B557E8Fb62b89F4916B721be55cEb828dBd73'],
-            ['gudang', hash, 'warehouse', 'Gudang Distribusi B', '0x627306090abaB3A6e1400e9345bC60c78a8BEf57'],
-            ['supermarket', hash, 'supermarket', 'Supermarket C', '0xf17f52151EbEF6c7334FAD080c5704D77216b732']
+            ['perkebunan', 'perkebunan@chaintrack.id', hash, 'plantation', 'Perkebunan A', '0xFE3B557E8Fb62b89F4916B721be55cEb828dBd73', 'Malang, Jawa Timur', -7.9666, 112.6326, 1],
+            ['gudang', 'gudang@chaintrack.id', hash, 'warehouse', 'Gudang Distribusi B', '0x627306090abaB3A6e1400e9345bC60c78a8BEf57', 'Surabaya, Jawa Timur', -7.2575, 112.7521, 1],
+            ['supermarket', 'supermarket@chaintrack.id', hash, 'supermarket', 'Supermarket C', '0xf17f52151EbEF6c7334FAD080c5704D77216b732', 'Jakarta Selatan', -6.2088, 106.8456, 1],
+            ['admin', 'admin@chaintrack.id', hash, 'admin', 'Otoritas Pengawas Agro', '0x90F8bf6A479f320ead074411a4B0e7944Ea8c9C1', 'Jakarta Pusat', -6.1754, 106.8272, 1]
           ]]
         );
 
@@ -212,6 +237,19 @@ async function initDatabase() {
           await conn.query(`INSERT INTO blockchain_transactions (batch_id, action, tx_hash, block_number, status, mode)
             VALUES (1, 'CREATE_BATCH', '0x7a9d8532c1b4e8f9a0d2c3b4a5e6f7890123456789abcdef0123456789abcdef', 102, 'CONFIRMED (Besu QBFT)', 'ledger')`);
         }
+      } else {
+        // Pastikan akun admin & koordinat demo tersedia pada database yang sudah ada
+        const [adminRows] = await conn.query("SELECT id FROM users WHERE username = 'admin'");
+        if (adminRows.length === 0) {
+          const hash = bcrypt.hashSync('123456', 10);
+          await conn.query(
+            "INSERT IGNORE INTO users (username, email, password, role, org_name, wallet_address, location, latitude, longitude, is_verified) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+            ['admin', 'admin@chaintrack.id', hash, 'admin', 'Otoritas Pengawas Agro', '0x90F8bf6A479f320ead074411a4B0e7944Ea8c9C1', 'Jakarta Pusat', -6.1754, 106.8272, 1]
+          );
+        }
+        await conn.query("UPDATE users SET location = COALESCE(location, 'Malang, Jawa Timur'), latitude = COALESCE(latitude, -7.9666), longitude = COALESCE(longitude, 112.6326) WHERE username = 'perkebunan'");
+        await conn.query("UPDATE users SET location = COALESCE(location, 'Surabaya, Jawa Timur'), latitude = COALESCE(latitude, -7.2575), longitude = COALESCE(longitude, 112.7521) WHERE username = 'gudang'");
+        await conn.query("UPDATE users SET location = COALESCE(location, 'Jakarta Selatan'), latitude = COALESCE(latitude, -6.2088), longitude = COALESCE(longitude, 106.8456) WHERE username = 'supermarket'");
       }
 
       // Backfill sealed_hash untuk batch existing yang belum memilikinya
@@ -223,7 +261,7 @@ async function initDatabase() {
         await conn.query("UPDATE product_batches SET sealed_hash = ? WHERE id = ?", [seal, batch.id]);
       }
 
-      // Seed data awal cold chain & dokumen demo untuk Batch 1 jika masih kosong
+      // Seed data awal cold chain, dokumen, dan notifikasi untuk Batch 1 jika masih kosong
       const [batchOne] = await conn.query("SELECT id FROM product_batches WHERE id = 1");
       if (batchOne.length > 0) {
         const [ccRows] = await conn.query("SELECT COUNT(*) AS count FROM cold_chain_logs WHERE batch_id = 1");
@@ -239,6 +277,14 @@ async function initDatabase() {
           await conn.query(
             `INSERT INTO batch_documents (batch_id, doc_type, doc_name, file_hash, notes, uploaded_by)
              VALUES (1, 'Sertifikat Mutu/Organik', 'GAP-IndoGAP-CT-2026-001.pdf', 'sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855', 'Sertifikasi Good Agricultural Practices Grade A', 'Perkebunan A')`
+          );
+        }
+
+        const [notifRows] = await conn.query("SELECT COUNT(*) AS count FROM notifications");
+        if (notifRows[0].count === 0) {
+          await conn.query(
+            `INSERT INTO notifications (user_role, org_name, batch_id, tracking_number, type, title, message)
+             VALUES ('all', NULL, 1, 'CT-2026-001', 'INFO', 'Batch CT-2026-001 Terdaftar', 'Batch panen perdana (300 kg) telah dicatat di ledger blockchain.')`
           );
         }
       }

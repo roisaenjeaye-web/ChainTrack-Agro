@@ -8,7 +8,10 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Geist+Mono:wght@400;500;600&family=Geist:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
   <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
   <script>
     tailwind.config = {
       darkMode: 'class',
@@ -28,8 +31,8 @@
 </head>
 <body class="min-h-screen flex flex-col antialiased">
   <!-- Header -->
-  <header class="dropx-header sticky top-0 z-20 border-b backdrop-blur">
-    <div class="mx-auto flex h-[64px] max-w-5xl items-center justify-between px-4 sm:px-6">
+  <header class="dropx-header sticky top-0 z-20 border-b backdrop-blur print:hidden">
+    <div class="mx-auto flex h-[64px] max-w-6xl items-center justify-between px-4 sm:px-6">
       <a href="/index.html" class="flex items-center gap-2.5">
         <div class="gradient-primary flex h-9 w-9 items-center justify-center rounded-lg text-sm font-bold text-white shadow-sm">
           CT
@@ -43,6 +46,10 @@
       </a>
 
       <div class="flex items-center gap-2">
+        <button type="button" onclick="window.print()"
+          class="hidden sm:flex h-9 items-center rounded-lg border bg-[var(--background)] px-3 text-xs font-medium text-[var(--muted-foreground)] transition-colors hover:border-primary/40 hover:text-primary">
+          Cetak Sertifikat
+        </button>
         <a href="/index.html"
           class="flex h-9 items-center rounded-lg border bg-[var(--background)] px-3 text-xs font-medium text-[var(--muted-foreground)] transition-colors hover:border-primary/40 hover:text-primary">
           Portal Login
@@ -57,8 +64,8 @@
   </header>
 
   <main class="mx-auto w-full max-w-6xl flex-1 p-4 sm:p-6 space-y-5">
-    <!-- Search Bar -->
-    <section class="dropx-card p-5">
+    <!-- Search Bar + Camera QR Scanner -->
+    <section class="dropx-card p-5 print:hidden">
       <form id="trackSearchForm" class="flex flex-col sm:flex-row gap-3 items-stretch sm:items-end">
         <div class="flex-1 space-y-1.5">
           <label for="trackingInput" class="block text-xs font-semibold uppercase tracking-wider text-[var(--muted-foreground)]">
@@ -67,20 +74,53 @@
           <input type="text" id="trackingInput" placeholder="Contoh: CT-2026-001"
             class="dropx-input h-10 px-3 py-2 font-mono text-sm">
         </div>
-        <button type="submit"
-          class="flex h-10 items-center justify-center rounded-lg bg-primary px-5 text-sm font-medium text-white shadow-sm transition-colors hover:bg-primary-600">
-          Lacak Perjalanan Produk
-        </button>
+        <div class="flex gap-2">
+          <button type="button" onclick="openQrScanner()"
+            class="flex h-10 items-center justify-center gap-1.5 rounded-lg border bg-[var(--muted)] px-4 text-xs font-semibold transition-colors hover:border-primary/40 hover:text-primary">
+            <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7V5a2 2 0 0 1 2-2h2"/><path d="M17 3h2a2 2 0 0 1 2 2v2"/><path d="M21 17v2a2 2 0 0 1-2 2h-2"/><path d="M7 21H5a2 2 0 0 1-2-2v-2"/><line x1="7" x2="17" y1="12" y2="12"/></svg>
+            Scan QR Kamera
+          </button>
+          <button type="submit"
+            class="flex h-10 items-center justify-center rounded-lg bg-primary px-5 text-sm font-medium text-white shadow-sm transition-colors hover:bg-primary-600">
+            Lacak Produk
+          </button>
+        </div>
       </form>
     </section>
 
     <!-- Dynamic Output -->
-    <div id="trackContent" class="space-y-6"></div>
+    <div id="trackContent" class="space-y-5"></div>
   </main>
 
-  <footer class="py-4 text-center text-xs text-[var(--muted-foreground)]">
+  <footer class="py-4 text-center text-xs text-[var(--muted-foreground)] print:hidden">
     &copy; 2026 ChainTrack Agro &bull; Verifikasi Asal Produk Pertanian Berbasis Blockchain
   </footer>
+
+  <!-- QR Camera Scanner Modal -->
+  <div id="qrScannerModal" class="hidden fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4 backdrop-blur-xs">
+    <div class="dropx-dropdown w-full max-w-md p-5 space-y-4">
+      <div class="flex items-center justify-between border-b pb-3">
+        <div>
+          <h3 class="text-sm font-bold">Scan QR Code Label Batch</h3>
+          <p class="text-xs text-[var(--muted-foreground)]">Arahkan kamera ke QR Code pada kemasan atau label batch.</p>
+        </div>
+        <button type="button" onclick="closeQrScanner()" class="rounded-md p-1 text-[var(--muted-foreground)] hover:text-[var(--foreground)]">&times;</button>
+      </div>
+      <div id="qrReaderBox" class="overflow-hidden rounded-xl border bg-black min-h-[260px]"></div>
+      <p id="qrScannerStatus" class="text-xs text-center text-[var(--muted-foreground)]">Menyiapkan kamera...</p>
+    </div>
+  </div>
+
+  <!-- Document Preview Modal -->
+  <div id="docPreviewModal" class="hidden fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4 backdrop-blur-xs">
+    <div class="dropx-dropdown w-full max-w-2xl p-5 space-y-3">
+      <div class="flex items-center justify-between border-b pb-3">
+        <h3 id="docPreviewTitle" class="text-sm font-bold truncate">Pratinjau Dokumen</h3>
+        <button type="button" onclick="document.getElementById('docPreviewModal').classList.add('hidden')" class="rounded-md p-1 text-[var(--muted-foreground)] hover:text-[var(--foreground)]">&times;</button>
+      </div>
+      <div id="docPreviewBody" class="max-h-[70vh] overflow-auto flex justify-center"></div>
+    </div>
+  </div>
 
   <script>
     function toggleTheme() {
@@ -104,6 +144,10 @@
       return d.toLocaleString('id-ID', { dateStyle: 'medium', timeStyle: 'short' });
     }
 
+    let publicMapInstance = null;
+    let html5QrInstance = null;
+    let lastLoadedBatch = null;
+
     const STAGES = [
       { key: 'Created', label: 'Dibuat' },
       { key: 'HarvestedAndPacked', label: 'Panen & Kemas' },
@@ -112,6 +156,101 @@
       { key: 'ShippedToSupermarket', label: 'Kirim Supermarket' },
       { key: 'Completed', label: 'Selesai' }
     ];
+
+    function previewPublicDocument(docIndex) {
+      const doc = lastLoadedBatch?.documents?.[docIndex];
+      if (!doc || !doc.file_data) return;
+      document.getElementById('docPreviewTitle').textContent = `${doc.doc_name} (${doc.doc_type})`;
+      const body = document.getElementById('docPreviewBody');
+      if (doc.file_data.startsWith('data:application/pdf')) {
+        body.innerHTML = `<iframe src="${doc.file_data}" class="w-full h-[65vh] rounded-lg border"></iframe>`;
+      } else {
+        body.innerHTML = `<img src="${doc.file_data}" alt="${escapeHtml(doc.doc_name)}" class="max-h-[65vh] rounded-lg border object-contain">`;
+      }
+      document.getElementById('docPreviewModal').classList.remove('hidden');
+    }
+
+    async function openQrScanner() {
+      const modal = document.getElementById('qrScannerModal');
+      const statusEl = document.getElementById('qrScannerStatus');
+      modal.classList.remove('hidden');
+      statusEl.textContent = 'Meminta izin akses kamera...';
+
+      if (typeof Html5Qrcode === 'undefined') {
+        statusEl.textContent = 'Library scanner belum termuat. Silakan isi nomor batch secara manual.';
+        return;
+      }
+
+      try {
+        html5QrInstance = new Html5Qrcode('qrReaderBox');
+        await html5QrInstance.start(
+          { facingMode: 'environment' },
+          { fps: 10, qrbox: { width: 220, height: 220 } },
+          (decodedText) => {
+            let batchCode = decodedText.trim();
+            try {
+              const parsed = new URL(decodedText);
+              const qBatch = parsed.searchParams.get('batch');
+              if (qBatch) batchCode = qBatch;
+            } catch {
+              // Bukan URL penuh, gunakan teks langsung
+            }
+            closeQrScanner();
+            document.getElementById('trackingInput').value = batchCode;
+            loadPublicBatch(batchCode);
+          }
+        );
+        statusEl.textContent = 'Kamera aktif. Arahkan ke QR Code label.';
+      } catch (err) {
+        statusEl.textContent = 'Kamera tidak tersedia atau izin ditolak: ' + (err?.message || 'Akses gagal');
+      }
+    }
+
+    async function closeQrScanner() {
+      document.getElementById('qrScannerModal').classList.add('hidden');
+      if (html5QrInstance) {
+        try {
+          await html5QrInstance.stop();
+          await html5QrInstance.clear();
+        } catch {
+          // Ignore cleanup errors
+        }
+        html5QrInstance = null;
+      }
+    }
+
+    function renderPublicMap(routePoints) {
+      if (typeof L === 'undefined' || !Array.isArray(routePoints) || routePoints.length === 0) return;
+      const mapEl = document.getElementById('trackRouteMap');
+      if (!mapEl) return;
+
+      if (publicMapInstance) {
+        publicMapInstance.remove();
+        publicMapInstance = null;
+      }
+
+      publicMapInstance = L.map(mapEl);
+      L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+        attribution: '&copy; OpenStreetMap'
+      }).addTo(publicMapInstance);
+
+      const latlngs = [];
+      routePoints.forEach((pt, idx) => {
+        if (Number.isFinite(pt.lat) && Number.isFinite(pt.lng)) {
+          latlngs.push([pt.lat, pt.lng]);
+          L.marker([pt.lat, pt.lng])
+            .addTo(publicMapInstance)
+            .bindPopup(`<b>${idx + 1}. ${escapeHtml(pt.stage)}</b><br>${escapeHtml(pt.name)}<br><small>${escapeHtml(pt.location)}</small>`);
+        }
+      });
+
+      if (latlngs.length > 1) {
+        L.polyline(latlngs, { color: '#6366f1', weight: 4, opacity: 0.85, dashArray: '6, 6' }).addTo(publicMapInstance);
+        publicMapInstance.fitBounds(latlngs, { padding: [30, 30] });
+      } else if (latlngs.length === 1) {
+        publicMapInstance.setView(latlngs[0], 10);
+      }
+    }
 
     async function loadPublicBatch(trackingNumber) {
       const container = document.getElementById('trackContent');
@@ -126,12 +265,14 @@
         if (!res.ok) {
           throw new Error(batch.error || 'Batch tidak ditemukan');
         }
+        lastLoadedBatch = batch;
 
-        const currentIdx = Math.max(0, STAGES.findIndex((s) => s.key === batch.status));
+        const isAborted = batch.status === 'Rejected' || batch.status === 'Recalled';
+        const currentIdx = isAborted ? -1 : Math.max(0, STAGES.findIndex((s) => s.key === batch.status));
         const integrity = batch.integrity || { verified: true, tampered: false };
 
         const stepperHtml = STAGES.map((stage, idx) => {
-          const done = idx <= currentIdx;
+          const done = !isAborted && idx <= currentIdx;
           return `
             <div class="flex flex-col items-center text-center">
               <div class="flex h-8 w-8 items-center justify-center rounded-full text-xs font-bold border ${
@@ -177,11 +318,14 @@
           : '<p class="text-xs text-[var(--muted-foreground)]">Belum ada data log sensor suhu.</p>';
 
         const docsHtml = (batch.documents || []).length > 0
-          ? batch.documents.map((d) => `
+          ? batch.documents.map((d, idx) => `
             <div class="rounded-lg border bg-[var(--muted)]/40 p-3 text-xs space-y-1">
               <div class="flex items-center justify-between gap-2">
                 <span class="font-semibold">${escapeHtml(d.doc_name)}</span>
-                <span class="rounded-md bg-primary/10 px-2 py-0.5 text-[11px] font-medium text-primary">${escapeHtml(d.doc_type)}</span>
+                <div class="flex items-center gap-1.5">
+                  <span class="rounded-md bg-primary/10 px-2 py-0.5 text-[11px] font-medium text-primary">${escapeHtml(d.doc_type)}</span>
+                  ${d.file_data ? `<button type="button" onclick="previewPublicDocument(${idx})" class="rounded-md bg-emerald-500/15 px-2 py-0.5 text-[11px] font-semibold text-emerald-600 dark:text-emerald-400">Pratinjau</button>` : ''}
+                </div>
               </div>
               <p class="text-[11px] text-[var(--muted-foreground)]">${escapeHtml(d.notes || '-')} &bull; Oleh ${escapeHtml(d.uploaded_by)}</p>
               <p class="font-mono text-[10px] text-[var(--muted-foreground)] break-all">${escapeHtml(d.file_hash)}</p>
@@ -213,6 +357,12 @@
         `).join('');
 
         container.innerHTML = `
+          ${isAborted ? `
+            <div class="dropx-card border-red-500/40 bg-red-500/10 p-4 text-xs font-semibold text-red-600 dark:text-red-400">
+              STATUS KHUSUS (${escapeHtml(batch.status.toUpperCase())}): Batch ini telah ditolak atau ditarik dari peredaran. Periksa riwayat tracking di bawah.
+            </div>
+          ` : ''}
+
           <!-- Integrity Banner -->
           <div class="dropx-card p-5 border ${integrity.tampered ? 'border-red-500/40 bg-red-500/10' : 'border-emerald-500/40 bg-emerald-500/10'} flex flex-wrap items-center justify-between gap-4 animate-fade-in-up">
             <div class="flex items-center gap-3">
@@ -238,7 +388,7 @@
             <div class="space-y-3">
               <div class="flex flex-wrap items-center gap-2.5">
                 <h1 class="text-2xl font-bold tracking-tight">${escapeHtml(batch.tracking_number)}</h1>
-                <span class="rounded-full bg-primary/15 px-3 py-0.5 text-xs font-semibold text-primary">${escapeHtml(batch.status)}</span>
+                <span class="rounded-full px-3 py-0.5 text-xs font-semibold ${isAborted ? 'bg-red-500/15 text-red-600 dark:text-red-400' : 'bg-primary/15 text-primary'}">${escapeHtml(batch.status)}</span>
               </div>
               <p class="text-sm text-[var(--muted-foreground)]">
                 <b>${escapeHtml(batch.plantation_name)}</b> &rarr; <b>${escapeHtml(batch.warehouse_name)}</b> &rarr; <b>${escapeHtml(batch.supermarket_name)}</b>
@@ -272,20 +422,38 @@
             </div>
           </section>
 
-          <!-- Visual Journey Stepper -->
-          <section class="dropx-card p-6 animate-fade-in-up">
-            <h3 class="text-xs font-semibold uppercase tracking-wider text-[var(--muted-foreground)] mb-4">Alur Perjalanan Farm-to-Fork</h3>
-            <div class="grid grid-cols-3 sm:grid-cols-6 gap-4">${stepperHtml}</div>
-          </section>
+          <!-- Visual Journey Stepper & Route Map -->
+          <div class="grid gap-5 lg:grid-cols-12 items-stretch">
+            <section class="dropx-card p-6 lg:col-span-7 flex flex-col justify-between">
+              <div>
+                <h3 class="text-xs font-semibold uppercase tracking-wider text-[var(--muted-foreground)] mb-4">Alur Perjalanan Farm-to-Fork</h3>
+                <div class="grid grid-cols-3 sm:grid-cols-6 gap-4">${stepperHtml}</div>
+              </div>
+              <div class="mt-6 pt-4 border-t grid grid-cols-3 gap-2 text-xs">
+                ${(batch.routeCoordinates || []).map((pt) => `
+                  <div class="rounded-lg border bg-[var(--muted)]/40 p-2.5">
+                    <p class="text-[11px] font-semibold text-primary">${escapeHtml(pt.stage)}</p>
+                    <p class="font-medium truncate">${escapeHtml(pt.name)}</p>
+                    <p class="text-[11px] text-[var(--muted-foreground)] truncate">${escapeHtml(pt.location)}</p>
+                  </div>
+                `).join('')}
+              </div>
+            </section>
+
+            <section class="dropx-card p-4 lg:col-span-5 space-y-2 print:hidden">
+              <h3 class="text-xs font-semibold uppercase tracking-wider text-[var(--muted-foreground)]">Peta Rute Distribusi</h3>
+              <div id="trackRouteMap" class="h-48 w-full rounded-xl border z-0"></div>
+            </section>
+          </div>
 
           <!-- Komposisi Buah -->
-          <section class="dropx-card p-6 space-y-3 animate-fade-in-up">
-            <h3 class="text-xs font-semibold uppercase tracking-wider text-[var(--muted-foreground)]">Komposisi &amp; Rekonsiliasi Berat (${(batch.items || []).length} Jenis Buah)</h3>
+          <section class="dropx-card p-6 space-y-3">
+            <h3 class="text-xs font-semibold uppercase tracking-wider text-[var(--muted-foreground)]">Komposisi &amp; Rekonsiliasi Berat (${(batch.items || []).length} Komoditas)</h3>
             <div class="grid grid-cols-2 md:grid-cols-4 gap-3">${itemsHtml}</div>
           </section>
 
           <!-- Cold Chain & Dokumen -->
-          <div class="grid gap-6 md:grid-cols-2">
+          <div class="grid gap-5 md:grid-cols-2">
             <section class="dropx-card p-6 space-y-3">
               <h3 class="text-xs font-semibold uppercase tracking-wider text-[var(--muted-foreground)]">Monitoring Cold Chain (Suhu &amp; Kelembapan)</h3>
               <div class="space-y-2">${telemetryHtml}</div>
@@ -297,7 +465,7 @@
           </div>
 
           <!-- Riwayat & Blockchain -->
-          <div class="grid gap-6 md:grid-cols-2">
+          <div class="grid gap-5 md:grid-cols-2">
             <section class="dropx-card p-6 space-y-3">
               <h3 class="text-xs font-semibold uppercase tracking-wider text-[var(--muted-foreground)]">Riwayat Tracking Distribusi</h3>
               <div class="space-y-3 pl-1">${historyHtml}</div>
@@ -308,6 +476,8 @@
             </section>
           </div>
         `;
+
+        renderPublicMap(batch.routeCoordinates);
       } catch (err) {
         container.innerHTML = `
           <div class="dropx-card border-red-500/30 bg-red-500/10 p-6 text-center text-sm font-medium text-red-600 dark:text-red-400">
