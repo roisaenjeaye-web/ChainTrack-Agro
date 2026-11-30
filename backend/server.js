@@ -5,14 +5,17 @@ const path = require('path');
 const bcrypt = require('bcryptjs');
 const jwt = require('jsonwebtoken');
 const crypto = require('crypto');
+const QRCode = require('qrcode');
 const { ethers } = require('ethers');
-const { pool, initDatabase } = require('./database/db');
-const { recordOnBlockchain } = require('./services/blockchainService');
+const { pool, initDatabase, computeBatchSealHash } = require('./database/db');
+const { recordOnBlockchain, getBlockchainInfo } = require('./services/blockchainService');
 
 const app = express();
 const PORT = process.env.PORT || 3000;
 const JWT_SECRET = process.env.JWT_SECRET || 'chaintrack_agro_secret_2026';
 const ALLOWED_ROLES = new Set(['plantation', 'warehouse', 'supermarket']);
+const COLD_CHAIN_MIN_C = 0;
+const COLD_CHAIN_MAX_C = 8;
 
 app.disable('x-powered-by');
 app.use(cors());
@@ -55,17 +58,6 @@ function authMiddleware(req, res, next) {
   }
 }
 
-app.get('/api/health', asyncHandler(async (req, res) => {
-  await initDatabase();
-  await pool.query('SELECT 1');
-  res.json({
-    status: 'ok',
-    database: 'connected',
-    environment: process.env.VERCEL ? 'vercel' : (process.env.NODE_ENV || 'development'),
-    timestamp: new Date().toISOString()
-  });
-}));
-
 function buildAuthPayload(user) {
   const payload = {
     id: user.id,
@@ -85,6 +77,74 @@ function buildAuthPayload(user) {
     }
   };
 }
+
+function groupByBatchId(rows) {
+  const map = new Map();
+  for (const row of rows) {
+    if (!map.has(row.batch_id)) map.set(row.batch_id, []);
+    map.get(row.batch_id).push(row);
+  }
+  return map;
+}
+
+/**
+ * Melengkapi array batch dengan items, histories, transactions, telemetry, documents,
+ * kalkulasi susut (mass-balance), dan audit integritas tamper detection.
+ */
+async function enrichBatches(batches) {
+  if (!batches || batches.length === 0) return [];
+
+  const batchIds = batches.map((b) => b.id);
+  const [[items], [histories], [txs], [telemetry], [documents]] = await Promise.all([
+    pool.query("SELECT * FROM batch_items WHERE batch_id IN (?) ORDER BY id ASC", [batchIds]),
+    pool.query("SELECT * FROM tracking_histories WHERE batch_id IN (?) ORDER BY id ASC", [batchIds]),
+    pool.query("SELECT * FROM blockchain_transactions WHERE batch_id IN (?) ORDER BY id ASC", [batchIds]),
+    pool.query("SELECT * FROM cold_chain_logs WHERE batch_id IN (?) ORDER BY id DESC", [batchIds]),
+    pool.query("SELECT * FROM batch_documents WHERE batch_id IN (?) ORDER BY id DESC", [batchIds])
+  ]);
+
+  const itemsMap = groupByBatchId(items);
+  const historiesMap = groupByBatchId(histories);
+  const txsMap = groupByBatchId(txs);
+  const telemetryMap = groupByBatchId(telemetry);
+  const docsMap = groupByBatchId(documents);
+
+  for (const batch of batches) {
+    batch.items = itemsMap.get(batch.id) || [];
+    batch.histories = historiesMap.get(batch.id) || [];
+    batch.transactions = txsMap.get(batch.id) || [];
+    batch.telemetry = telemetryMap.get(batch.id) || [];
+    batch.documents = docsMap.get(batch.id) || [];
+
+    const totalInitial = Number(batch.total_weight_kg || 0);
+    const totalVerified = batch.items.reduce((sum, item) => sum + Number(item.verified_kg || 0), 0);
+    batch.total_verified_kg = Number(totalVerified.toFixed(2));
+    batch.shrinkage_kg = Number((totalInitial - totalVerified).toFixed(2));
+
+    const computedSeal = computeBatchSealHash(batch);
+    const tampered = Boolean(batch.sealed_hash && computedSeal !== batch.sealed_hash);
+    batch.integrity = {
+      verified: !tampered,
+      tampered,
+      expectedSeal: batch.sealed_hash || null,
+      computedSeal
+    };
+  }
+
+  return batches;
+}
+
+app.get('/api/health', asyncHandler(async (req, res) => {
+  await initDatabase();
+  await pool.query('SELECT 1');
+  res.json({
+    status: 'ok',
+    database: 'connected',
+    environment: process.env.VERCEL ? 'vercel' : (process.env.NODE_ENV || 'development'),
+    blockchain: getBlockchainInfo(),
+    timestamp: new Date().toISOString()
+  });
+}));
 
 app.post('/api/login', asyncHandler(async (req, res) => {
   const username = typeof req.body?.username === 'string' ? req.body.username.trim() : '';
@@ -181,9 +241,23 @@ app.get('/api/me', authMiddleware, (req, res) => {
   res.json({ user: req.user });
 });
 
+app.get('/api/organizations', authMiddleware, asyncHandler(async (req, res) => {
+  const [users] = await pool.query(
+    "SELECT id, username, org_name, role, wallet_address FROM users ORDER BY id ASC"
+  );
+  res.json({
+    plantations: users.filter((u) => u.role === 'plantation'),
+    warehouses: users.filter((u) => u.role === 'warehouse'),
+    supermarkets: users.filter((u) => u.role === 'supermarket')
+  });
+}));
+
 app.get('/api/batches', authMiddleware, asyncHandler(async (req, res) => {
   const [batches] = await pool.query(`
-    SELECT b.*, p.name AS plantation_name, w.name AS warehouse_name, s.name AS supermarket_name
+    SELECT b.*,
+      COALESCE(b.origin_org_name, p.name) AS plantation_name,
+      COALESCE(b.target_warehouse_name, w.name) AS warehouse_name,
+      COALESCE(b.target_supermarket_name, s.name) AS supermarket_name
     FROM product_batches b
     LEFT JOIN plantations p ON b.plantation_id = p.id
     LEFT JOIN warehouses w ON b.warehouse_id = w.id
@@ -191,37 +265,7 @@ app.get('/api/batches', authMiddleware, asyncHandler(async (req, res) => {
     ORDER BY b.id DESC
   `);
 
-  if (batches.length === 0) {
-    return res.json([]);
-  }
-
-  const batchIds = batches.map((b) => b.id);
-  const [[items], [histories], [txs]] = await Promise.all([
-    pool.query("SELECT * FROM batch_items WHERE batch_id IN (?) ORDER BY id ASC", [batchIds]),
-    pool.query("SELECT * FROM tracking_histories WHERE batch_id IN (?) ORDER BY id ASC", [batchIds]),
-    pool.query("SELECT * FROM blockchain_transactions WHERE batch_id IN (?) ORDER BY id ASC", [batchIds])
-  ]);
-
-  const groupByBatch = (rows) => {
-    const map = new Map();
-    for (const row of rows) {
-      if (!map.has(row.batch_id)) map.set(row.batch_id, []);
-      map.get(row.batch_id).push(row);
-    }
-    return map;
-  };
-
-  const itemsMap = groupByBatch(items);
-  const historiesMap = groupByBatch(histories);
-  const txsMap = groupByBatch(txs);
-
-  for (const batch of batches) {
-    batch.items = itemsMap.get(batch.id) || [];
-    batch.histories = historiesMap.get(batch.id) || [];
-    batch.transactions = txsMap.get(batch.id) || [];
-  }
-
-  res.json(batches);
+  res.json(await enrichBatches(batches));
 }));
 
 app.post('/api/batches', authMiddleware, asyncHandler(async (req, res) => {
@@ -232,6 +276,12 @@ app.post('/api/batches', authMiddleware, asyncHandler(async (req, res) => {
   const tracking_number = typeof req.body?.tracking_number === 'string' ? req.body.tracking_number.trim() : '';
   const harvest_date = typeof req.body?.harvest_date === 'string' ? req.body.harvest_date.trim() : '';
   const condition_note = typeof req.body?.condition_note === 'string' ? req.body.condition_note.trim() : '';
+  const target_warehouse_name = typeof req.body?.target_warehouse_name === 'string' && req.body.target_warehouse_name.trim()
+    ? req.body.target_warehouse_name.trim()
+    : 'Gudang Distribusi B';
+  const target_supermarket_name = typeof req.body?.target_supermarket_name === 'string' && req.body.target_supermarket_name.trim()
+    ? req.body.target_supermarket_name.trim()
+    : 'Supermarket C';
   const rawItems = Array.isArray(req.body?.items) ? req.body.items : [];
 
   const validItems = rawItems
@@ -252,12 +302,19 @@ app.post('/api/batches', authMiddleware, asyncHandler(async (req, res) => {
 
   const totalWeight = validItems.reduce((sum, item) => sum + item.quantity_kg, 0);
   const offchainHash = 'sha256:' + crypto.createHash('sha256').update(`${tracking_number}-${harvest_date}-${condition_note}`).digest('hex');
+  const sealedHash = computeBatchSealHash({
+    tracking_number,
+    harvest_date,
+    condition_note,
+    total_weight_kg: totalWeight
+  });
 
   const bcResult = await recordOnBlockchain('plantation', 'CREATE_BATCH', {
     tracking_number,
     totalWeight,
     items: validItems,
-    offchainHash
+    offchainHash,
+    sealedHash
   });
 
   const conn = await pool.getConnection();
@@ -266,9 +323,24 @@ app.post('/api/batches', authMiddleware, asyncHandler(async (req, res) => {
 
     const orgLocation = req.user.org_name || 'Perkebunan A';
     const [result] = await conn.query(
-      `INSERT INTO product_batches (tracking_number, plantation_id, warehouse_id, supermarket_id, total_weight_kg, harvest_date, condition_note, storage_location, status, offchain_hash)
-       VALUES (?, 1, 1, 1, ?, ?, ?, ?, 'Created', ?)`,
-      [tracking_number, totalWeight, harvest_date, condition_note, `Area Panen ${orgLocation}`, offchainHash]
+      `INSERT INTO product_batches (
+        tracking_number, plantation_id, warehouse_id, supermarket_id,
+        total_weight_kg, harvest_date, condition_note, storage_location,
+        status, offchain_hash, sealed_hash,
+        origin_org_name, target_warehouse_name, target_supermarket_name
+      ) VALUES (?, 1, 1, 1, ?, ?, ?, ?, 'Created', ?, ?, ?, ?, ?)`,
+      [
+        tracking_number,
+        totalWeight,
+        harvest_date,
+        condition_note,
+        `Area Panen ${orgLocation}`,
+        offchainHash,
+        sealedHash,
+        orgLocation,
+        target_warehouse_name,
+        target_supermarket_name
+      ]
     );
     const batchId = result.insertId;
 
@@ -281,12 +353,16 @@ app.post('/api/batches', authMiddleware, asyncHandler(async (req, res) => {
     );
 
     await conn.query(
-      "INSERT INTO blockchain_transactions (batch_id, action, tx_hash, block_number, status) VALUES (?, 'CREATE_BATCH', ?, ?, ?)",
-      [batchId, bcResult.txHash, bcResult.blockNumber, bcResult.status]
+      "INSERT INTO blockchain_transactions (batch_id, action, tx_hash, block_number, status, explorer_url, mode) VALUES (?, 'CREATE_BATCH', ?, ?, ?, ?, ?)",
+      [batchId, bcResult.txHash, bcResult.blockNumber, bcResult.status, bcResult.explorerUrl, bcResult.mode]
     );
 
     await conn.commit();
-    res.json({ message: 'Batch berhasil dibuat dan dicatat di blockchain', txHash: bcResult.txHash });
+    res.json({
+      message: 'Batch berhasil dibuat dan dicatat di blockchain',
+      txHash: bcResult.txHash,
+      explorerUrl: bcResult.explorerUrl
+    });
   } catch (err) {
     await conn.rollback();
     if (err.code === 'ER_DUP_ENTRY') {
@@ -312,16 +388,20 @@ app.post('/api/batches/:id/status', authMiddleware, asyncHandler(async (req, res
     return res.status(400).json({ error: 'ID batch, status, dan lokasi wajib diisi' });
   }
 
-  const [existing] = await pool.query("SELECT id FROM product_batches WHERE id = ?", [batchId]);
+  const [existing] = await pool.query("SELECT id, tracking_number, offchain_hash FROM product_batches WHERE id = ?", [batchId]);
   if (existing.length === 0) {
     return res.status(404).json({ error: 'Batch tidak ditemukan' });
   }
+  const batch = existing[0];
 
   const bcResult = await recordOnBlockchain(req.user.role, `STATUS_${status.toUpperCase()}`, {
     batchId,
+    trackingNumber: batch.tracking_number,
     status,
     location,
-    notes
+    notes,
+    docHash: batch.offchain_hash,
+    verified_items: Array.isArray(verified_items) ? verified_items : undefined
   });
 
   const conn = await pool.getConnection();
@@ -335,9 +415,10 @@ app.post('/api/batches/:id/status', authMiddleware, asyncHandler(async (req, res
 
     if (Array.isArray(verified_items)) {
       for (const vi of verified_items) {
-        if (vi && vi.id != null && Number.isFinite(Number(vi.verified_kg))) {
+        const qty = Number(vi?.verified_kg);
+        if (vi && vi.id != null && Number.isFinite(qty) && qty >= 0) {
           await conn.query("UPDATE batch_items SET verified_kg = ? WHERE id = ? AND batch_id = ?", [
-            Number(vi.verified_kg),
+            qty,
             vi.id,
             batchId
           ]);
@@ -351,18 +432,202 @@ app.post('/api/batches/:id/status', authMiddleware, asyncHandler(async (req, res
     );
 
     await conn.query(
-      "INSERT INTO blockchain_transactions (batch_id, action, tx_hash, block_number, status) VALUES (?, ?, ?, ?, ?)",
-      [batchId, `UPDATE_${status.toUpperCase()}`, bcResult.txHash, bcResult.blockNumber, bcResult.status]
+      "INSERT INTO blockchain_transactions (batch_id, action, tx_hash, block_number, status, explorer_url, mode) VALUES (?, ?, ?, ?, ?, ?, ?)",
+      [batchId, `UPDATE_${status.toUpperCase()}`, bcResult.txHash, bcResult.blockNumber, bcResult.status, bcResult.explorerUrl, bcResult.mode]
     );
 
     await conn.commit();
-    res.json({ message: `Status berhasil diperbarui ke ${status}`, txHash: bcResult.txHash });
+    res.json({
+      message: `Status berhasil diperbarui ke ${status}`,
+      txHash: bcResult.txHash,
+      explorerUrl: bcResult.explorerUrl
+    });
   } catch (err) {
     await conn.rollback();
     throw err;
   } finally {
     conn.release();
   }
+}));
+
+// Cold-Chain IoT Telemetry (Suhu & Kelembapan)
+app.post('/api/batches/:id/telemetry', authMiddleware, asyncHandler(async (req, res) => {
+  const batchId = Number(req.params.id);
+  const temperature = Number(req.body?.temperature_c);
+  const humidity = Number(req.body?.humidity_pct);
+  const location = typeof req.body?.location === 'string' && req.body.location.trim()
+    ? req.body.location.trim()
+    : (req.user.org_name || 'Cold Storage');
+  const sensorId = typeof req.body?.sensor_id === 'string' && req.body.sensor_id.trim()
+    ? req.body.sensor_id.trim().slice(0, 50)
+    : 'IOT-TH-01';
+
+  if (!Number.isInteger(batchId) || batchId <= 0) {
+    return res.status(400).json({ error: 'ID batch tidak valid' });
+  }
+  if (!Number.isFinite(temperature) || temperature < -50 || temperature > 80) {
+    return res.status(400).json({ error: 'Suhu (°C) harus antara -50 dan 80' });
+  }
+  if (!Number.isFinite(humidity) || humidity < 0 || humidity > 100) {
+    return res.status(400).json({ error: 'Kelembapan (%) harus antara 0 dan 100' });
+  }
+
+  const [existing] = await pool.query("SELECT id, tracking_number FROM product_batches WHERE id = ?", [batchId]);
+  if (existing.length === 0) {
+    return res.status(404).json({ error: 'Batch tidak ditemukan' });
+  }
+
+  const isNormal = temperature >= COLD_CHAIN_MIN_C && temperature <= COLD_CHAIN_MAX_C;
+  const telemetryStatus = isNormal ? 'NORMAL' : 'ALERT';
+
+  await pool.query(
+    `INSERT INTO cold_chain_logs (batch_id, temperature_c, humidity_pct, location, sensor_id, status, recorded_by)
+     VALUES (?, ?, ?, ?, ?, ?, ?)`,
+    [batchId, temperature, humidity, location, sensorId, telemetryStatus, req.user.username]
+  );
+
+  let txHash = null;
+  if (!isNormal) {
+    const bcResult = await recordOnBlockchain(req.user.role, 'COLD_CHAIN_ALERT', {
+      batchId,
+      trackingNumber: existing[0].tracking_number,
+      temperature,
+      humidity,
+      sensorId,
+      location
+    });
+    txHash = bcResult.txHash;
+
+    await pool.query(
+      "INSERT INTO tracking_histories (batch_id, status, location, notes, actor_role) VALUES (?, 'ColdChainAlert', ?, ?, ?)",
+      [batchId, location, `PERINGATAN SUHU: ${temperature}°C (batas aman ${COLD_CHAIN_MIN_C}–${COLD_CHAIN_MAX_C}°C), RH ${humidity}% [${sensorId}]`, req.user.role]
+    );
+
+    await pool.query(
+      "INSERT INTO blockchain_transactions (batch_id, action, tx_hash, block_number, status, explorer_url, mode) VALUES (?, 'COLD_CHAIN_ALERT', ?, ?, ?, ?, ?)",
+      [batchId, bcResult.txHash, bcResult.blockNumber, bcResult.status, bcResult.explorerUrl, bcResult.mode]
+    );
+  }
+
+  res.status(201).json({
+    message: isNormal
+      ? `Log sensor tercatat: ${temperature}°C / ${humidity}% (Aman)`
+      : `PERINGATAN: Suhu ${temperature}°C melewati batas aman & dicatat ke ledger!`,
+    status: telemetryStatus,
+    txHash
+  });
+}));
+
+// Lampiran Bukti Dokumen & Foto (SHA-256 Proof)
+app.post('/api/batches/:id/documents', authMiddleware, asyncHandler(async (req, res) => {
+  const batchId = Number(req.params.id);
+  const docType = typeof req.body?.doc_type === 'string' && req.body.doc_type.trim()
+    ? req.body.doc_type.trim().slice(0, 50)
+    : 'Surat Jalan';
+  const docName = typeof req.body?.doc_name === 'string' ? req.body.doc_name.trim().slice(0, 150) : '';
+  const rawHash = typeof req.body?.file_hash === 'string' ? req.body.file_hash.trim() : '';
+  const notes = typeof req.body?.notes === 'string' ? req.body.notes.trim() : '';
+
+  if (!Number.isInteger(batchId) || batchId <= 0 || !docName) {
+    return res.status(400).json({ error: 'Nama dokumen wajib diisi' });
+  }
+
+  const [existing] = await pool.query("SELECT id, tracking_number FROM product_batches WHERE id = ?", [batchId]);
+  if (existing.length === 0) {
+    return res.status(404).json({ error: 'Batch tidak ditemukan' });
+  }
+
+  const fileHash = rawHash && /^sha256:[a-fA-F0-9]{64}$/.test(rawHash)
+    ? rawHash
+    : 'sha256:' + crypto.createHash('sha256').update(`${batchId}-${docType}-${docName}-${notes}-${Date.now()}`).digest('hex');
+
+  const bcResult = await recordOnBlockchain(req.user.role, 'ADD_DOCUMENT', {
+    batchId,
+    trackingNumber: existing[0].tracking_number,
+    docType,
+    docName,
+    fileHash
+  });
+
+  const conn = await pool.getConnection();
+  try {
+    await conn.beginTransaction();
+
+    await conn.query(
+      "INSERT INTO batch_documents (batch_id, doc_type, doc_name, file_hash, notes, uploaded_by) VALUES (?, ?, ?, ?, ?, ?)",
+      [batchId, docType, docName, fileHash, notes, req.user.org_name || req.user.username]
+    );
+
+    await conn.query(
+      "INSERT INTO blockchain_transactions (batch_id, action, tx_hash, block_number, status, explorer_url, mode) VALUES (?, 'ADD_DOCUMENT', ?, ?, ?, ?, ?)",
+      [batchId, bcResult.txHash, bcResult.blockNumber, bcResult.status, bcResult.explorerUrl, bcResult.mode]
+    );
+
+    await conn.commit();
+    res.status(201).json({
+      message: `Dokumen "${docName}" berhasil dicatat ke ledger`,
+      fileHash,
+      txHash: bcResult.txHash
+    });
+  } catch (err) {
+    await conn.rollback();
+    throw err;
+  } finally {
+    conn.release();
+  }
+}));
+
+// Public Farm-to-Fork Traceability API (Tanpa Login)
+app.get('/api/public/batch/:trackingNumber', asyncHandler(async (req, res) => {
+  const trackingNumber = (req.params.trackingNumber || '').trim();
+  if (!trackingNumber) {
+    return res.status(400).json({ error: 'Nomor batch wajib diisi' });
+  }
+
+  const [batches] = await pool.query(`
+    SELECT b.*,
+      COALESCE(b.origin_org_name, p.name) AS plantation_name,
+      COALESCE(b.target_warehouse_name, w.name) AS warehouse_name,
+      COALESCE(b.target_supermarket_name, s.name) AS supermarket_name
+    FROM product_batches b
+    LEFT JOIN plantations p ON b.plantation_id = p.id
+    LEFT JOIN warehouses w ON b.warehouse_id = w.id
+    LEFT JOIN supermarkets s ON b.supermarket_id = s.id
+    WHERE b.tracking_number = ?
+  `, [trackingNumber]);
+
+  if (batches.length === 0) {
+    return res.status(404).json({ error: 'Batch tidak ditemukan' });
+  }
+
+  const [enriched] = await enrichBatches(batches);
+  res.json(enriched);
+}));
+
+// QR Code SVG Generator per Batch
+app.get('/api/public/batch/:trackingNumber/qr', asyncHandler(async (req, res) => {
+  const trackingNumber = (req.params.trackingNumber || '').trim();
+  if (!trackingNumber) {
+    return res.status(400).send('Tracking number required');
+  }
+
+  const proto = req.headers['x-forwarded-proto'] || req.protocol || 'https';
+  const host = req.headers['x-forwarded-host'] || req.headers.host || 'localhost:3000';
+  const targetUrl = `${proto}://${host}/track.html?batch=${encodeURIComponent(trackingNumber)}`;
+
+  const svg = await QRCode.toString(targetUrl, {
+    type: 'svg',
+    margin: 1,
+    width: 220,
+    color: {
+      dark: '#111827',
+      light: '#ffffff'
+    }
+  });
+
+  res.setHeader('Content-Type', 'image/svg+xml');
+  res.setHeader('Cache-Control', 'public, max-age=3600');
+  res.send(svg);
 }));
 
 app.get('/api/verify/:txHash', asyncHandler(async (req, res) => {
@@ -372,7 +637,8 @@ app.get('/api/verify/:txHash', asyncHandler(async (req, res) => {
   }
 
   const [rows] = await pool.query(`
-    SELECT t.*, b.tracking_number, b.total_weight_kg, b.status AS current_batch_status, b.offchain_hash
+    SELECT t.*, b.tracking_number, b.total_weight_kg, b.harvest_date, b.condition_note,
+           b.status AS current_batch_status, b.offchain_hash, b.sealed_hash
     FROM blockchain_transactions t
     JOIN product_batches b ON t.batch_id = b.id
     WHERE t.tx_hash = ?
@@ -381,7 +647,20 @@ app.get('/api/verify/:txHash', asyncHandler(async (req, res) => {
   if (rows.length === 0) {
     return res.status(404).json({ valid: false, message: 'Hash transaksi tidak ditemukan di ledger' });
   }
-  res.json({ valid: true, record: rows[0] });
+
+  const rec = rows[0];
+  const computedSeal = computeBatchSealHash(rec);
+  const tampered = Boolean(rec.sealed_hash && computedSeal !== rec.sealed_hash);
+
+  res.json({
+    valid: true,
+    record: {
+      ...rec,
+      tampered,
+      integrity_status: tampered ? 'TAMPERED (Data Off-Chain Tidak Cocok)' : 'INTACT (Data Terjaga & Konsisten)',
+      computed_seal: computedSeal
+    }
+  });
 }));
 
 // Fallback jika diakses via route root express
@@ -391,6 +670,10 @@ app.get('/', (req, res) => {
 
 app.get('/dashboard.html', (req, res) => {
   res.sendFile(path.join(__dirname, '../frontend/dashboard.html'));
+});
+
+app.get('/track.html', (req, res) => {
+  res.sendFile(path.join(__dirname, '../frontend/track.html'));
 });
 
 app.get('/app.js', (req, res) => {

@@ -1,0 +1,338 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>ChainTrack Agro — Farm-to-Fork Traceability</title>
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 40'%3E%3Crect width='40' height='40' rx='10' fill='%236366f1'/%3E%3Ctext x='50%25' y='55%25' dominant-baseline='middle' text-anchor='middle' font-family='sans-serif' font-weight='bold' font-size='18' fill='%23ffffff'%3ECT%3C/text%3E%3C/svg%3E">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Geist+Mono:wght@400;500;600&family=Geist:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          colors: {
+            primary: { DEFAULT: '#6366f1', 50: '#eef2ff', 100: '#e0e7ff', 500: '#6366f1', 600: '#4f46e5', 700: '#4338ca' }
+          }
+        }
+      }
+    };
+    if (localStorage.getItem('ct_theme') === 'dark') {
+      document.documentElement.classList.add('dark');
+    }
+  </script>
+  <link rel="stylesheet" href="/styles.css">
+</head>
+<body class="min-h-screen flex flex-col antialiased">
+  <!-- Header -->
+  <header class="dropx-header sticky top-0 z-20 border-b backdrop-blur">
+    <div class="mx-auto flex h-[64px] max-w-5xl items-center justify-between px-4 sm:px-6">
+      <a href="/index.html" class="flex items-center gap-2.5">
+        <div class="gradient-primary flex h-9 w-9 items-center justify-center rounded-lg text-sm font-bold text-white shadow-sm">
+          CT
+        </div>
+        <div>
+          <p class="text-[15px] font-bold leading-none">ChainTrack Agro</p>
+          <p class="mt-1 text-[11px] font-semibold uppercase tracking-[0.16em] text-[var(--muted-foreground)]">
+            Farm-to-Fork Traceability
+          </p>
+        </div>
+      </a>
+
+      <div class="flex items-center gap-2">
+        <a href="/index.html"
+          class="flex h-9 items-center rounded-lg border bg-[var(--background)] px-3 text-xs font-medium text-[var(--muted-foreground)] transition-colors hover:border-primary/40 hover:text-primary">
+          Portal Login
+        </a>
+        <button type="button" onclick="toggleTheme()" aria-label="Toggle theme"
+          class="flex h-9 w-9 items-center justify-center rounded-lg border bg-[var(--background)] text-[var(--muted-foreground)] transition-colors hover:border-primary/40 hover:text-primary">
+          <svg class="hidden h-4 w-4 dark:block" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2"/><path d="M12 20v2"/><path d="m4.93 4.93 1.41 1.41"/><path d="m17.66 17.66 1.41 1.41"/><path d="M2 12h2"/><path d="M20 12h2"/><path d="m6.34 17.66-1.41 1.41"/><path d="m19.07 4.93-1.41 1.41"/></svg>
+          <svg class="h-4 w-4 dark:hidden" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/></svg>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <main class="mx-auto w-full max-w-5xl flex-1 p-4 sm:p-6 space-y-6">
+    <!-- Search Bar -->
+    <section class="dropx-card p-5">
+      <form id="trackSearchForm" class="flex flex-col sm:flex-row gap-3 items-stretch sm:items-end">
+        <div class="flex-1 space-y-1.5">
+          <label for="trackingInput" class="block text-xs font-semibold uppercase tracking-wider text-[var(--muted-foreground)]">
+            Lacak Nomor Batch Pengiriman (Tanpa Login)
+          </label>
+          <input type="text" id="trackingInput" placeholder="Contoh: CT-2026-001"
+            class="dropx-input h-10 px-3 py-2 font-mono text-sm">
+        </div>
+        <button type="submit"
+          class="flex h-10 items-center justify-center rounded-lg bg-primary px-5 text-sm font-medium text-white shadow-sm transition-colors hover:bg-primary-600">
+          Lacak Perjalanan Produk
+        </button>
+      </form>
+    </section>
+
+    <!-- Dynamic Output -->
+    <div id="trackContent" class="space-y-6"></div>
+  </main>
+
+  <footer class="py-4 text-center text-xs text-[var(--muted-foreground)]">
+    &copy; 2026 ChainTrack Agro &bull; Verifikasi Asal Produk Pertanian Berbasis Blockchain
+  </footer>
+
+  <script>
+    function toggleTheme() {
+      const isDark = document.documentElement.classList.toggle('dark');
+      localStorage.setItem('ct_theme', isDark ? 'dark' : 'light');
+    }
+
+    function escapeHtml(value) {
+      return String(value ?? '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+    }
+
+    function formatDate(ts) {
+      if (!ts) return '-';
+      const d = new Date(ts);
+      if (Number.isNaN(d.getTime())) return escapeHtml(ts);
+      return d.toLocaleString('id-ID', { dateStyle: 'medium', timeStyle: 'short' });
+    }
+
+    const STAGES = [
+      { key: 'Created', label: 'Dibuat' },
+      { key: 'HarvestedAndPacked', label: 'Panen & Kemas' },
+      { key: 'ShippedToWarehouse', label: 'Kirim ke Gudang' },
+      { key: 'ReceivedAtWarehouse', label: 'Verifikasi Gudang' },
+      { key: 'ShippedToSupermarket', label: 'Kirim Supermarket' },
+      { key: 'Completed', label: 'Selesai' }
+    ];
+
+    async function loadPublicBatch(trackingNumber) {
+      const container = document.getElementById('trackContent');
+      const code = (trackingNumber || '').trim();
+      if (!code) return;
+
+      container.innerHTML = '<div class="dropx-card p-8 text-center text-sm text-[var(--muted-foreground)]">Memuat jejak digital produk dari ledger...</div>';
+
+      try {
+        const res = await fetch(`/api/public/batch/${encodeURIComponent(code)}`);
+        const batch = await res.json();
+        if (!res.ok) {
+          throw new Error(batch.error || 'Batch tidak ditemukan');
+        }
+
+        const currentIdx = Math.max(0, STAGES.findIndex((s) => s.key === batch.status));
+        const integrity = batch.integrity || { verified: true, tampered: false };
+
+        const stepperHtml = STAGES.map((stage, idx) => {
+          const done = idx <= currentIdx;
+          return `
+            <div class="flex flex-col items-center text-center">
+              <div class="flex h-8 w-8 items-center justify-center rounded-full text-xs font-bold border ${
+                done ? 'bg-primary text-white border-primary' : 'bg-[var(--muted)] text-[var(--muted-foreground)]'
+              }">
+                ${idx + 1}
+              </div>
+              <p class="mt-1.5 text-[11px] font-medium ${done ? 'text-[var(--foreground)]' : 'text-[var(--muted-foreground)]'}">${stage.label}</p>
+            </div>
+          `;
+        }).join('');
+
+        const itemsHtml = (batch.items || []).map((item) => {
+          const loss = Number((Number(item.quantity_kg) - Number(item.verified_kg)).toFixed(2));
+          return `
+            <div class="rounded-xl border bg-[var(--muted)]/50 p-4 space-y-1.5">
+              <div class="flex items-center justify-between">
+                <span class="font-semibold text-sm">${escapeHtml(item.fruit_name)}</span>
+                <span class="rounded-full bg-emerald-500/10 px-2 py-0.5 text-[11px] font-medium text-emerald-600 dark:text-emerald-400">
+                  ${escapeHtml(item.verified_kg)} kg
+                </span>
+              </div>
+              <p class="text-xs text-[var(--muted-foreground)]">Awal Panen: ${escapeHtml(item.quantity_kg)} kg</p>
+              ${loss > 0 ? `<p class="text-[11px] font-medium text-amber-600 dark:text-amber-400">Susut/Sortir: -${loss} kg</p>` : ''}
+            </div>
+          `;
+        }).join('');
+
+        const telemetryHtml = (batch.telemetry || []).length > 0
+          ? batch.telemetry.map((t) => `
+            <div class="flex items-center justify-between gap-3 rounded-lg border bg-[var(--muted)]/40 px-3.5 py-2.5 text-xs">
+              <div>
+                <p class="font-semibold">${escapeHtml(t.temperature_c)}°C &bull; ${escapeHtml(t.humidity_pct)}% RH</p>
+                <p class="text-[11px] text-[var(--muted-foreground)]">${escapeHtml(t.location)} (${escapeHtml(t.sensor_id)}) &bull; ${formatDate(t.recorded_at)}</p>
+              </div>
+              <span class="rounded-full px-2.5 py-0.5 text-[11px] font-semibold ${
+                t.status === 'NORMAL'
+                  ? 'bg-emerald-500/15 text-emerald-600 dark:text-emerald-400'
+                  : 'bg-red-500/15 text-red-600 dark:text-red-400'
+              }">${escapeHtml(t.status)}</span>
+            </div>
+          `).join('')
+          : '<p class="text-xs text-[var(--muted-foreground)]">Belum ada data log sensor suhu.</p>';
+
+        const docsHtml = (batch.documents || []).length > 0
+          ? batch.documents.map((d) => `
+            <div class="rounded-lg border bg-[var(--muted)]/40 p-3 text-xs space-y-1">
+              <div class="flex items-center justify-between gap-2">
+                <span class="font-semibold">${escapeHtml(d.doc_name)}</span>
+                <span class="rounded-md bg-primary/10 px-2 py-0.5 text-[11px] font-medium text-primary">${escapeHtml(d.doc_type)}</span>
+              </div>
+              <p class="text-[11px] text-[var(--muted-foreground)]">${escapeHtml(d.notes || '-')} &bull; Oleh ${escapeHtml(d.uploaded_by)}</p>
+              <p class="font-mono text-[10px] text-[var(--muted-foreground)] break-all">${escapeHtml(d.file_hash)}</p>
+            </div>
+          `).join('')
+          : '<p class="text-xs text-[var(--muted-foreground)]">Belum ada dokumen lampiran.</p>';
+
+        const historyHtml = (batch.histories || []).map((h) => `
+          <div class="relative border-l-2 border-primary/50 pl-4 py-1">
+            <span class="absolute -left-[5px] top-2 h-2 w-2 rounded-full bg-primary"></span>
+            <p class="text-xs font-semibold text-primary">${escapeHtml(h.status)} — <span class="text-[var(--foreground)]">${escapeHtml(h.location)}</span></p>
+            <p class="text-xs text-[var(--muted-foreground)]">${escapeHtml(h.notes)}</p>
+            <p class="text-[11px] text-[var(--muted-foreground)] opacity-80">${formatDate(h.timestamp)}</p>
+          </div>
+        `).join('');
+
+        const txHtml = (batch.transactions || []).map((tx) => `
+          <div class="rounded-lg border bg-[var(--muted)]/40 p-3 text-xs font-mono break-all space-y-1">
+            <div class="flex items-center justify-between font-sans font-semibold">
+              <span class="text-primary">${escapeHtml(tx.action)}</span>
+              <span class="text-[var(--muted-foreground)]">Block #${escapeHtml(tx.block_number)}</span>
+            </div>
+            <p class="text-[11px] text-[var(--muted-foreground)]">${escapeHtml(tx.tx_hash)}</p>
+            <div class="flex items-center justify-between font-sans text-[11px]">
+              <span class="text-emerald-600 dark:text-emerald-400 font-medium">${escapeHtml(tx.status)}</span>
+              ${tx.explorer_url ? `<a href="${escapeHtml(tx.explorer_url)}" target="_blank" rel="noopener" class="text-primary font-semibold hover:underline">Lihat Explorer &rarr;</a>` : ''}
+            </div>
+          </div>
+        `).join('');
+
+        container.innerHTML = `
+          <!-- Integrity Banner -->
+          <div class="dropx-card p-5 border ${integrity.tampered ? 'border-red-500/40 bg-red-500/10' : 'border-emerald-500/40 bg-emerald-500/10'} flex flex-wrap items-center justify-between gap-4 animate-fade-in-up">
+            <div class="flex items-center gap-3">
+              <div class="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl ${integrity.tampered ? 'bg-red-500 text-white' : 'bg-emerald-600 text-white'}">
+                <svg class="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10"/><path d="m9 12 2 2 4-4"/></svg>
+              </div>
+              <div>
+                <h2 class="text-sm font-bold ${integrity.tampered ? 'text-red-600 dark:text-red-400' : 'text-emerald-700 dark:text-emerald-400'}">
+                  ${integrity.tampered ? 'PERINGATAN: Data Off-Chain Terindikasi Dimanipulasi!' : 'Terverifikasi Otentik &amp; Integritas Terjaga'}
+                </h2>
+                <p class="text-xs text-[var(--muted-foreground)]">
+                  Audit segel kriptografi SHA-256 cocok dengan catatan ledger untuk batch <b>${escapeHtml(batch.tracking_number)}</b>.
+                </p>
+              </div>
+            </div>
+            <span class="rounded-full bg-[var(--card)] border px-3 py-1 font-mono text-[11px]">
+              ${escapeHtml((integrity.computedSeal || '').slice(0, 22))}...
+            </span>
+          </div>
+
+          <!-- Header Summary & QR -->
+          <section class="dropx-card p-6 grid gap-6 md:grid-cols-[1fr_auto] items-center animate-fade-in-up">
+            <div class="space-y-3">
+              <div class="flex flex-wrap items-center gap-2.5">
+                <h1 class="text-2xl font-bold tracking-tight">${escapeHtml(batch.tracking_number)}</h1>
+                <span class="rounded-full bg-primary/15 px-3 py-0.5 text-xs font-semibold text-primary">${escapeHtml(batch.status)}</span>
+              </div>
+              <p class="text-sm text-[var(--muted-foreground)]">
+                <b>${escapeHtml(batch.plantation_name)}</b> &rarr; <b>${escapeHtml(batch.warehouse_name)}</b> &rarr; <b>${escapeHtml(batch.supermarket_name)}</b>
+              </p>
+              <div class="grid grid-cols-2 sm:grid-cols-4 gap-3 pt-1 text-xs">
+                <div class="rounded-lg border bg-[var(--muted)]/40 p-2.5">
+                  <p class="text-[var(--muted-foreground)]">Tanggal Panen</p>
+                  <p class="font-semibold mt-0.5">${escapeHtml(batch.harvest_date)}</p>
+                </div>
+                <div class="rounded-lg border bg-[var(--muted)]/40 p-2.5">
+                  <p class="text-[var(--muted-foreground)]">Berat Awal</p>
+                  <p class="font-semibold mt-0.5">${escapeHtml(batch.total_weight_kg)} kg</p>
+                </div>
+                <div class="rounded-lg border bg-[var(--muted)]/40 p-2.5">
+                  <p class="text-[var(--muted-foreground)]">Terverifikasi</p>
+                  <p class="font-semibold mt-0.5 text-emerald-600 dark:text-emerald-400">${escapeHtml(batch.total_verified_kg)} kg</p>
+                </div>
+                <div class="rounded-lg border bg-[var(--muted)]/40 p-2.5">
+                  <p class="text-[var(--muted-foreground)]">Susut</p>
+                  <p class="font-semibold mt-0.5">${escapeHtml(batch.shrinkage_kg)} kg</p>
+                </div>
+              </div>
+              <p class="text-xs text-[var(--muted-foreground)]">
+                Kondisi: <span class="text-[var(--foreground)] font-medium">${escapeHtml(batch.condition_note)}</span> &bull; Posisi: <span class="text-primary font-medium">${escapeHtml(batch.storage_location)}</span>
+              </p>
+            </div>
+
+            <div class="flex flex-col items-center rounded-xl border bg-white p-3 text-slate-900 shadow-sm">
+              <img src="/api/public/batch/${encodeURIComponent(batch.tracking_number)}/qr" alt="QR Code ${escapeHtml(batch.tracking_number)}" class="h-32 w-32">
+              <span class="mt-1.5 font-mono text-[11px] font-semibold">${escapeHtml(batch.tracking_number)}</span>
+            </div>
+          </section>
+
+          <!-- Visual Journey Stepper -->
+          <section class="dropx-card p-6 animate-fade-in-up">
+            <h3 class="text-xs font-semibold uppercase tracking-wider text-[var(--muted-foreground)] mb-4">Alur Perjalanan Farm-to-Fork</h3>
+            <div class="grid grid-cols-3 sm:grid-cols-6 gap-4">${stepperHtml}</div>
+          </section>
+
+          <!-- Komposisi Buah -->
+          <section class="dropx-card p-6 space-y-3 animate-fade-in-up">
+            <h3 class="text-xs font-semibold uppercase tracking-wider text-[var(--muted-foreground)]">Komposisi &amp; Rekonsiliasi Berat (${(batch.items || []).length} Jenis Buah)</h3>
+            <div class="grid grid-cols-2 md:grid-cols-4 gap-3">${itemsHtml}</div>
+          </section>
+
+          <!-- Cold Chain & Dokumen -->
+          <div class="grid gap-6 md:grid-cols-2">
+            <section class="dropx-card p-6 space-y-3">
+              <h3 class="text-xs font-semibold uppercase tracking-wider text-[var(--muted-foreground)]">Monitoring Cold Chain (Suhu &amp; Kelembapan)</h3>
+              <div class="space-y-2">${telemetryHtml}</div>
+            </section>
+            <section class="dropx-card p-6 space-y-3">
+              <h3 class="text-xs font-semibold uppercase tracking-wider text-[var(--muted-foreground)]">Sertifikat &amp; Bukti Dokumen</h3>
+              <div class="space-y-2">${docsHtml}</div>
+            </section>
+          </div>
+
+          <!-- Riwayat & Blockchain -->
+          <div class="grid gap-6 md:grid-cols-2">
+            <section class="dropx-card p-6 space-y-3">
+              <h3 class="text-xs font-semibold uppercase tracking-wider text-[var(--muted-foreground)]">Riwayat Tracking Distribusi</h3>
+              <div class="space-y-3 pl-1">${historyHtml}</div>
+            </section>
+            <section class="dropx-card p-6 space-y-3">
+              <h3 class="text-xs font-semibold uppercase tracking-wider text-[var(--muted-foreground)]">Bukti Transaksi Blockchain</h3>
+              <div class="space-y-2">${txHtml}</div>
+            </section>
+          </div>
+        `;
+      } catch (err) {
+        container.innerHTML = `
+          <div class="dropx-card border-red-500/30 bg-red-500/10 p-6 text-center text-sm font-medium text-red-600 dark:text-red-400">
+            ${escapeHtml(err.message || 'Gagal memuat batch')}
+          </div>`;
+      }
+    }
+
+    document.getElementById('trackSearchForm').addEventListener('submit', (e) => {
+      e.preventDefault();
+      const val = document.getElementById('trackingInput').value.trim();
+      if (val) {
+        const nextUrl = new URL(window.location.href);
+        nextUrl.searchParams.set('batch', val);
+        window.history.replaceState({}, '', nextUrl);
+        loadPublicBatch(val);
+      }
+    });
+
+    (function init() {
+      const params = new URLSearchParams(window.location.search);
+      const initial = params.get('batch') || 'CT-2026-001';
+      document.getElementById('trackingInput').value = initial;
+      loadPublicBatch(initial);
+    })();
+  </script>
+</body>
+</html>

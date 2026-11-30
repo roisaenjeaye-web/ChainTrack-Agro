@@ -1,8 +1,9 @@
 besu/
 contracts/
 scripts/
+artifacts/
+cache/
 hardhat.config.js
 *.sqlite
 .env
 .git
-

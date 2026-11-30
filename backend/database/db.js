@@ -1,4 +1,5 @@
 require('dotenv').config();
+const crypto = require('crypto');
 const mysql = require('mysql2/promise');
 const bcrypt = require('bcryptjs');
 
@@ -31,11 +32,25 @@ if (useSsl) {
 
 const pool = mysql.createPool(dbConfig);
 
+/**
+ * Menghitung hash integritas kanonikal untuk mendeteksi manipulasi data off-chain.
+ */
+function computeBatchSealHash({ tracking_number, harvest_date, condition_note, total_weight_kg }) {
+  const canonical = `${String(tracking_number ?? '').trim()}|${String(harvest_date ?? '').trim()}|${String(condition_note ?? '').trim()}|${Number(total_weight_kg || 0).toFixed(2)}`;
+  return 'sha256:' + crypto.createHash('sha256').update(canonical).digest('hex');
+}
+
+async function ensureColumn(conn, tableName, columnName, columnDef) {
+  const [cols] = await conn.query(`SHOW COLUMNS FROM ${tableName} LIKE ?`, [columnName]);
+  if (cols.length === 0) {
+    await conn.query(`ALTER TABLE ${tableName} ADD COLUMN ${columnName} ${columnDef}`);
+  }
+}
+
 let initPromise = null;
 
 /**
- * Menginisialisasi skema tabel dan data demonstrasi awal secara idempoten.
- * Cache promise akan di-reset otomatis jika terjadi kegagalan koneksi sementara.
+ * Menginisialisasi skema tabel, migrasi kolom tambahan, dan data awal secara idempoten.
  */
 async function initDatabase() {
   if (initPromise) return initPromise;
@@ -68,6 +83,10 @@ async function initDatabase() {
         storage_location VARCHAR(150),
         status VARCHAR(50),
         offchain_hash VARCHAR(255),
+        sealed_hash VARCHAR(255),
+        origin_org_name VARCHAR(100),
+        target_warehouse_name VARCHAR(100),
+        target_supermarket_name VARCHAR(100),
         created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
       )`);
 
@@ -97,8 +116,43 @@ async function initDatabase() {
         tx_hash VARCHAR(100),
         block_number INT,
         status VARCHAR(100),
+        explorer_url VARCHAR(255),
+        mode VARCHAR(50),
         timestamp TIMESTAMP DEFAULT CURRENT_TIMESTAMP
       )`);
+
+      await conn.query(`CREATE TABLE IF NOT EXISTS cold_chain_logs (
+        id INT AUTO_INCREMENT PRIMARY KEY,
+        batch_id INT,
+        temperature_c DECIMAL(5,2),
+        humidity_pct DECIMAL(5,2),
+        location VARCHAR(150),
+        sensor_id VARCHAR(50),
+        status VARCHAR(30),
+        recorded_by VARCHAR(50),
+        recorded_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+        FOREIGN KEY (batch_id) REFERENCES product_batches(id) ON DELETE CASCADE
+      )`);
+
+      await conn.query(`CREATE TABLE IF NOT EXISTS batch_documents (
+        id INT AUTO_INCREMENT PRIMARY KEY,
+        batch_id INT,
+        doc_type VARCHAR(50),
+        doc_name VARCHAR(150),
+        file_hash VARCHAR(100),
+        notes TEXT,
+        uploaded_by VARCHAR(100),
+        created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+        FOREIGN KEY (batch_id) REFERENCES product_batches(id) ON DELETE CASCADE
+      )`);
+
+      // Migrasi idempoten untuk database yang sudah berjalan sebelumnya
+      await ensureColumn(conn, 'product_batches', 'sealed_hash', 'VARCHAR(255)');
+      await ensureColumn(conn, 'product_batches', 'origin_org_name', 'VARCHAR(100)');
+      await ensureColumn(conn, 'product_batches', 'target_warehouse_name', 'VARCHAR(100)');
+      await ensureColumn(conn, 'product_batches', 'target_supermarket_name', 'VARCHAR(100)');
+      await ensureColumn(conn, 'blockchain_transactions', 'explorer_url', 'VARCHAR(255)');
+      await ensureColumn(conn, 'blockchain_transactions', 'mode', 'VARCHAR(50)');
 
       // Cek & Isi Data Demonstrasi Awal jika masih kosong
       const [rows] = await conn.query("SELECT COUNT(*) AS count FROM users");
@@ -117,9 +171,16 @@ async function initDatabase() {
         await conn.query("INSERT IGNORE INTO warehouses VALUES (1, 'Gudang Distribusi B', 'Surabaya, Jawa Timur')");
         await conn.query("INSERT IGNORE INTO supermarkets VALUES (1, 'Supermarket C', 'Jakarta Selatan')");
 
+        const initialSeal = computeBatchSealHash({
+          tracking_number: 'CT-2026-001',
+          harvest_date: '2026-11-24',
+          condition_note: 'Segar, Grade A, Kemasan Crate Berventilasi',
+          total_weight_kg: 300
+        });
+
         await conn.query(`INSERT IGNORE INTO product_batches 
-          (id, tracking_number, plantation_id, warehouse_id, supermarket_id, total_weight_kg, harvest_date, condition_note, storage_location, status, offchain_hash)
-          VALUES (1, 'CT-2026-001', 1, 1, 1, 300, '2026-11-24', 'Segar, Grade A, Kemasan Crate Berventilasi', 'Menunggu Pengiriman', 'Created', 'sha256:9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08')`);
+          (id, tracking_number, plantation_id, warehouse_id, supermarket_id, total_weight_kg, harvest_date, condition_note, storage_location, status, offchain_hash, sealed_hash, origin_org_name, target_warehouse_name, target_supermarket_name)
+          VALUES (1, 'CT-2026-001', 1, 1, 1, 300, '2026-11-24', 'Segar, Grade A, Kemasan Crate Berventilasi', 'Menunggu Pengiriman', 'Created', 'sha256:9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08', ?, 'Perkebunan A', 'Gudang Distribusi B', 'Supermarket C')`, [initialSeal]);
 
         const [itemRows] = await conn.query("SELECT COUNT(*) AS count FROM batch_items WHERE batch_id = 1");
         if (itemRows[0].count === 0) {
@@ -142,8 +203,37 @@ async function initDatabase() {
 
         const [txRows] = await conn.query("SELECT COUNT(*) AS count FROM blockchain_transactions WHERE batch_id = 1");
         if (txRows[0].count === 0) {
-          await conn.query(`INSERT INTO blockchain_transactions (batch_id, action, tx_hash, block_number, status)
-            VALUES (1, 'CREATE_BATCH', '0x7a9d8532c1b4e8f9a0d2c3b4a5e6f7890123456789abcdef0123456789abcdef', 102, 'CONFIRMED (Besu QBFT)')`);
+          await conn.query(`INSERT INTO blockchain_transactions (batch_id, action, tx_hash, block_number, status, mode)
+            VALUES (1, 'CREATE_BATCH', '0x7a9d8532c1b4e8f9a0d2c3b4a5e6f7890123456789abcdef0123456789abcdef', 102, 'CONFIRMED (Besu QBFT)', 'ledger')`);
+        }
+      }
+
+      // Backfill sealed_hash untuk batch existing yang belum memilikinya
+      const [unsealedBatches] = await conn.query(
+        "SELECT id, tracking_number, harvest_date, condition_note, total_weight_kg FROM product_batches WHERE sealed_hash IS NULL"
+      );
+      for (const batch of unsealedBatches) {
+        const seal = computeBatchSealHash(batch);
+        await conn.query("UPDATE product_batches SET sealed_hash = ? WHERE id = ?", [seal, batch.id]);
+      }
+
+      // Seed data awal cold chain & dokumen demo untuk Batch 1 jika masih kosong
+      const [batchOne] = await conn.query("SELECT id FROM product_batches WHERE id = 1");
+      if (batchOne.length > 0) {
+        const [ccRows] = await conn.query("SELECT COUNT(*) AS count FROM cold_chain_logs WHERE batch_id = 1");
+        if (ccRows[0].count === 0) {
+          await conn.query(
+            `INSERT INTO cold_chain_logs (batch_id, temperature_c, humidity_pct, location, sensor_id, status, recorded_by)
+             VALUES (1, 4.5, 85.0, 'Area Panen Perkebunan A', 'IOT-TH-01', 'NORMAL', 'perkebunan')`
+          );
+        }
+
+        const [docRows] = await conn.query("SELECT COUNT(*) AS count FROM batch_documents WHERE batch_id = 1");
+        if (docRows[0].count === 0) {
+          await conn.query(
+            `INSERT INTO batch_documents (batch_id, doc_type, doc_name, file_hash, notes, uploaded_by)
+             VALUES (1, 'Sertifikat Mutu/Organik', 'GAP-IndoGAP-CT-2026-001.pdf', 'sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855', 'Sertifikasi Good Agricultural Practices Grade A', 'Perkebunan A')`
+          );
         }
       }
     } finally {
@@ -157,4 +247,4 @@ async function initDatabase() {
   return initPromise;
 }
 
-module.exports = { pool, initDatabase };
+module.exports = { pool, initDatabase, computeBatchSealHash };

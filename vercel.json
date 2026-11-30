@@ -26,6 +26,10 @@
       "destination": "/frontend/dashboard.html"
     },
     {
+      "source": "/track.html",
+      "destination": "/frontend/track.html"
+    },
+    {
       "source": "/app.js",
       "destination": "/frontend/app.js"
     },

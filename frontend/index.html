@@ -253,7 +253,7 @@
         </div>
 
         <div class="border-t bg-[var(--muted)]/50 px-6 py-4 text-xs text-[var(--muted-foreground)] sm:px-8 flex flex-wrap items-center justify-between gap-2">
-          <span>Objek Demo: Buah-buahan Campuran (Pisang, Mangga, Jeruk, Apel - 300 kg)</span>
+          <span>Objek Demo: Buah Campuran (300 kg) &bull; <a href="/track.html?batch=CT-2026-001" class="font-semibold text-primary hover:underline">Lacak QR Batch &rarr;</a></span>
           <button type="button" id="backToAuthBtn" onclick="setPublicVerifyOnly(false)" class="hidden font-semibold text-primary hover:underline">
             &larr; Kembali ke Login / Daftar
           </button>
@@ -472,12 +472,20 @@
         const res = await fetch(`/api/verify/${encodeURIComponent(hash)}`);
         const data = await res.json();
         if (data.valid) {
-          box.innerHTML = `<span class="inline-flex items-center gap-1 rounded-full bg-emerald-500/15 px-2 py-0.5 font-bold text-emerald-600 dark:text-emerald-400">VALID &amp; TERVERIFIKASI</span>
+          const isTampered = Boolean(data.record.tampered);
+          box.innerHTML = `<span class="inline-flex items-center gap-1 rounded-full px-2 py-0.5 font-bold ${isTampered ? 'bg-red-500/15 text-red-600 dark:text-red-400' : 'bg-emerald-500/15 text-emerald-600 dark:text-emerald-400'}">
+              ${isTampered ? 'TERINDIKASI MANIPULASI' : 'VALID &amp; TERVERIFIKASI'}
+            </span>
             <div class="mt-2 space-y-1">
               <div>Batch: <b>${escapeHtml(data.record.tracking_number)}</b> (${escapeHtml(data.record.total_weight_kg)} kg)</div>
               <div>Aksi: ${escapeHtml(data.record.action)} | Block: #${escapeHtml(data.record.block_number)}</div>
               <div>Status Ledger: ${escapeHtml(data.record.status)}</div>
+              <div>Integritas Data: <b>${escapeHtml(data.record.integrity_status || 'INTACT')}</b></div>
               <div>Status Batch: <b>${escapeHtml(data.record.current_batch_status)}</b></div>
+              <div class="pt-1 flex flex-wrap gap-3">
+                <a href="/track.html?batch=${encodeURIComponent(data.record.tracking_number)}" class="font-semibold text-primary hover:underline">Lihat Farm-to-Fork QR &rarr;</a>
+                ${data.record.explorer_url ? `<a href="${escapeHtml(data.record.explorer_url)}" target="_blank" rel="noopener" class="font-semibold text-emerald-600 hover:underline">Lihat Explorer &rarr;</a>` : ''}
+              </div>
             </div>`;
         } else {
           box.innerHTML = `<span class="font-bold text-red-500">TIDAK DITEMUKAN:</span> ${escapeHtml(data.message || 'Hash tidak valid')}`;
